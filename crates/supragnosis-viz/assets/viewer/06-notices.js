@@ -268,10 +268,10 @@ function signalItems(seg) {
     // Name variants first: the deterministic sibling of the band, and the more precise of the two. A
     // pair can be proposed; three or more show as chips, since propose_merge takes a pair. data-src
     // tells the server which surface found it.
-    const listed = new Set();   // "a|b" for every two members a variant group lists
+    const listed = new Set();   // "a|b" for each pair a variant row offers to propose
     for (const v of curation.name_variants || []) {
       const m = v.members || [];
-      for (const x of m) for (const y of m) listed.add(x.id + "|" + y.id);
+      if (m.length === 2) listed.add(m[0].id + "|" + m[1].id).add(m[1].id + "|" + m[0].id);
       const by = { rung: Object.hasOwn(RUNGS, v.rung) ? word(RUNGS[v.rung]) : v.rung, n: v.shared_neighbors };
       const meta = word(v.shared_neighbors ? "groupedByShared" : "groupedBy", by);
       if (m.length === 2) add("v:" + m[0].id + "|" + m[1].id, word("possibleDuplicate", { a: m[0].name, b: m[1].name }),
@@ -279,7 +279,8 @@ function signalItems(seg) {
       else add("v:" + v.key, word("possibleDuplicates", { names: nameList(names(m)) }), { group: m, meta });
     }
     // Merge band (resolution-identity.md Section 3, Principle 15): embedding-near distinct-name pairs,
-    // less those a variant group above already lists.
+    // less those a two-member variant row above already offers. A pair inside a larger group keeps
+    // its band row, since the group's chips propose nothing.
     for (const m of curation.merge_suggestions || []) {
       if (listed.has(m.a + "|" + m.b)) continue;
       const sim = { sim: m.similarity.toFixed(2), n: m.shared_neighbors };
@@ -319,11 +320,12 @@ function signalItems(seg) {
 // The line over a signal queue: what it is, and for the merge band, why it may be empty (P5).
 function signalHint(seg) {
   if (seg === "suggestions") {
-    const band = curation && !(curation.merge_suggestions || []).length ? word("byMeaning", { why: bandEmptyReason(curation.merge_band) }) : "";
-    // By name after by meaning: two counts, never a total - a pair both near and alike is in each.
+    // By name before by meaning, as the list goes: two counts, never a total. The report keeps a pair
+    // both near and alike in each list; the list shows it once, as the name variant.
     const ladder = curation && !(curation.name_variants || []).length ? ladderEmptyReason(curation.name_ladder) : "";
     const name = ladder ? word("byName", { why: ladder }) : "";
-    return html`<div class="hint">${[word("suggestionsHint"), band, name].filter(Boolean).join(" ")}</div>`;
+    const band = curation && !(curation.merge_suggestions || []).length ? word("byMeaning", { why: bandEmptyReason(curation.merge_band) }) : "";
+    return html`<div class="hint">${[word("suggestionsHint"), name, band].filter(Boolean).join(" ")}</div>`;
   }
   if (seg === "health") return html`<div class="hint">${word("healthHint")}</div>`;
   return "";

@@ -552,7 +552,8 @@ fn the_console_says_what_a_repeat_found() {
     ] {
         assert!(says(band, part), "the empty band does not say: {part}");
     }
-    // Section 29.28: the ladder says what it held back, by name, after what the band says by meaning.
+    // Section 29.28: the ladder says what it held back, by name, before what the band says by
+    // meaning, as the list goes (revised 2026-12-13).
     let ladder = function("ladderEmptyReason");
     assert!(ladder.contains("if (!ladder || ladder.held_back == null) return \"\";"));
     assert!(ladder.contains("word(held === 1 ? \"heldAlikeOne\" : \"heldAlikeN\", { n: held })"));
@@ -564,8 +565,8 @@ fn the_console_says_what_a_repeat_found() {
     }
     let hint = function("signalHint");
     assert!(
-        hint.contains("[word(\"suggestionsHint\"), band, name]"),
-        "by name follows by meaning"
+        hint.contains("[word(\"suggestionsHint\"), name, band]"),
+        "by meaning follows by name, as the list does"
     );
     assert!(hint.contains(
         "!(curation.name_variants || []).length ? ladderEmptyReason(curation.name_ladder)"

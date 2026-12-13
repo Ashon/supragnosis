@@ -68,8 +68,10 @@ Embedding similarity **generates candidates; only the gate commits.**
   *(Revised 2026-12-13 by the author: the floor is 0.95. Measured on one store, the default model
   scores short sibling names near 1, so 0.85 kept 475 pairs of which about 5 were true, and the
   name-variant ladder found all 5; 0.95 keeps 54, and the 3 true pairs it drops are all still offered
-  by the ladder. Suggestions lists the ladder's groups first and leaves out a near pair a group
-  already lists. Revisit when the band finds a true pair the ladder misses.)*
+  by the ladder. Suggestions lists the ladder's groups first and leaves out a near pair a two-member
+  group already offers. Revisit when an entity_merge picked by hand (source "picked", as
+  /api/propose_merge records it) joins a pair neither the ladder nor the band listed, or when the
+  one-store measurement is re-run at 0.85.)*
 - **No auto-merge in M3b.** The confident band ("top band automatic") requires the M4+ policy
   executor whose routing premises the fold re-validates (I15). Until then every suggestion is a
   human decision in the console / an agent-opened proposal - both through the existing gate (P23).
