@@ -265,21 +265,26 @@ function signalItems(seg) {
   const add = (key, title, body) => items.push({ key, kind: "signal", title, body });
   const names = ms => (ms || []).map(m => m.name);
   if (seg === "suggestions") {
-    // Merge band (resolution-identity.md Section 3, Principle 15): embedding-near distinct-name pairs.
-    for (const m of curation.merge_suggestions || []) {
-      const sim = { sim: m.similarity.toFixed(2), n: m.shared_neighbors };
-      add("m:" + m.a + "|" + m.b, word("possibleDuplicate", { a: m.a_name, b: m.b_name }),
-        { pair: m, meta: word(m.shared_neighbors ? "similarShared" : "similar", sim) });
-    }
-    // Name variants: the deterministic sibling of the band. A pair can be proposed; three or more show
-    // as chips, since propose_merge takes a pair. data-src tells the server which surface found it.
+    // Name variants first: the deterministic sibling of the band, and the more precise of the two. A
+    // pair can be proposed; three or more show as chips, since propose_merge takes a pair. data-src
+    // tells the server which surface found it.
+    const listed = new Set();   // "a|b" for every two members a variant group lists
     for (const v of curation.name_variants || []) {
       const m = v.members || [];
+      for (const x of m) for (const y of m) listed.add(x.id + "|" + y.id);
       const by = { rung: Object.hasOwn(RUNGS, v.rung) ? word(RUNGS[v.rung]) : v.rung, n: v.shared_neighbors };
       const meta = word(v.shared_neighbors ? "groupedByShared" : "groupedBy", by);
       if (m.length === 2) add("v:" + m[0].id + "|" + m[1].id, word("possibleDuplicate", { a: m[0].name, b: m[1].name }),
         { pair: { a: m[0].id, b: m[1].id, a_name: m[0].name, b_name: m[1].name }, src: "variant:" + v.rung, meta });
       else add("v:" + v.key, word("possibleDuplicates", { names: nameList(names(m)) }), { group: m, meta });
+    }
+    // Merge band (resolution-identity.md Section 3, Principle 15): embedding-near distinct-name pairs,
+    // less those a variant group above already lists.
+    for (const m of curation.merge_suggestions || []) {
+      if (listed.has(m.a + "|" + m.b)) continue;
+      const sim = { sim: m.similarity.toFixed(2), n: m.shared_neighbors };
+      add("m:" + m.a + "|" + m.b, word("possibleDuplicate", { a: m.a_name, b: m.b_name }),
+        { pair: m, meta: word(m.shared_neighbors ? "similarShared" : "similar", sim) });
     }
     // A name two workspaces share is two entities (Section 29.16): titled as written, each chip saying
     // its workspace, read from the graph the page holds.

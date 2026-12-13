@@ -461,6 +461,64 @@ fn the_band_counts_what_it_held_back() {
     );
 }
 
+/// The band's floor (resolution-identity.md Section 3): a pair whose names embed 0.97 apart is a
+/// candidate, and a pair 0.90 apart, which the first floor of 0.85 kept, is not.
+#[test]
+fn the_band_keeps_only_pairs_at_or_above_its_floor() {
+    use supragnosis_core::{EmbedError, EmbeddingProvider};
+    // Anchor and Near meet at 0.97, Anchor and Far at 0.90, Near and Far at 0.87. Any other text
+    // (the observations') points away from all three.
+    struct ByName;
+    impl EmbeddingProvider for ByName {
+        fn dimensions(&self) -> usize {
+            4
+        }
+        fn id(&self) -> String {
+            "by-name-4".into()
+        }
+        fn embed(&self, texts: &[&str]) -> Result<Vec<Vec<f32>>, EmbedError> {
+            let off = |c: f32| (1.0 - c * c).sqrt();
+            Ok(texts
+                .iter()
+                .map(|t| match *t {
+                    "Anchor" => vec![1.0, 0.0, 0.0, 0.0],
+                    "Near" => vec![0.97, off(0.97), 0.0, 0.0],
+                    "Far" => vec![0.90, 0.0, off(0.90), 0.0],
+                    _ => vec![0.0, 0.0, 0.0, 1.0],
+                })
+                .collect())
+        }
+    }
+    let engine =
+        Engine::new(Arc::new(InMemoryStore::new()), "h", "ws1").with_embedder(Arc::new(ByName));
+    for name in ["Anchor", "Near", "Far"] {
+        engine
+            .observe(ObserveInput {
+                content: format!("about {name}"),
+                workspace: None,
+                source_ref: None,
+                confidence: None,
+                on_behalf_of: None,
+                derived_from: vec![],
+                entities: vec![EntityInput { name: name.into(), kind: None, description: None }],
+                relations: vec![],
+            })
+            .expect("observe");
+    }
+    let rep = engine.curation(Some("ws1")).unwrap();
+    assert_eq!(rep.merge_band.embedded, 3, "every entity was embedded by name");
+    let pairs: Vec<[String; 2]> = rep
+        .merge_suggestions
+        .iter()
+        .map(|s| {
+            let mut p = [s.a_name.clone(), s.b_name.clone()];
+            p.sort();
+            p
+        })
+        .collect();
+    assert_eq!(pairs, [["Anchor".to_string(), "Near".to_string()]]);
+}
+
 /// A candidate already awaiting a verdict is not a candidate (I18): once an entity_merge is open
 /// for the pair, the ladder must stop offering it, exactly as the merge band does. Without this
 /// the console re-offers a pair that is already in flight and a reviewer files duplicate

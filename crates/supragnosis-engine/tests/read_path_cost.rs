@@ -999,12 +999,13 @@ fn merge_band_candidates_vs_exact() {
     let emb = supragnosis_embed::HashingEmbedder::new(384);
     // A cluster of 12 near-identical names, so more than MERGE_BAND_K (8) neighbours sit above
     // SIM_CANDIDATE for each member - plus unrelated entities that must NOT be suggested.
-    // HashingEmbedder is a bag of tokens, so names sharing n-1 of n tokens sit at exactly (n-1)/n.
-    // Eight tokens puts the cluster at 0.875, comfortably over SIM_CANDIDATE (0.85); four would sit
-    // at 0.75 and nothing would be a candidate at all.
-    let cluster: Vec<String> = (0..12)
-        .map(|i| format!("Alpha Ingest Service Node Cluster Primary Region {i}"))
-        .collect();
+    // HashingEmbedder is a bag of tokens, so names sharing n-1 of n tokens sit at about (n-1)/n.
+    // Twenty-four tokens puts the cluster near 0.96, over SIM_CANDIDATE (0.95); eight would sit at
+    // 0.875 and nothing would be a candidate at all.
+    const SHARED: &str =
+        "Alpha Ingest Service Node Cluster Primary Region East Rack Pod Tier Pool \
+         Queue Stream Topic Writer Reader Cache Index Ledger Mirror Relay Gate";
+    let cluster: Vec<String> = (0..12).map(|i| format!("{SHARED} {i}")).collect();
     let others: Vec<String> = (0..8)
         .map(|i| format!("Zeta Archive Vault Shard Cold Storage Zone {i}"))
         .collect();
@@ -1067,7 +1068,7 @@ fn merge_band_candidates_vs_exact() {
             let (Some(x), Some(y)) = (&ents[i].embedding, &ents[j].embedding) else {
                 continue;
             };
-            if cos(x, y) >= 0.85 {
+            if cos(x, y) >= 0.95 {
                 let (a, b) = (ents[i].canonical_name.clone(), ents[j].canonical_name.clone());
                 exact.push(if a <= b { (a, b) } else { (b, a) });
             }
@@ -1090,7 +1091,7 @@ fn merge_band_candidates_vs_exact() {
         "  band (top-{MERGE_BAND_K_ECHO} neighbours per entity): {} pairs",
         band_set.len()
     );
-    println!("  exact (all pairs >= 0.85):            {} pairs", exact_set.len());
+    println!("  exact (all pairs >= 0.95):            {} pairs", exact_set.len());
     println!("  in exact but not reported by the band: {}", missed.len());
     for p in missed.iter().take(6) {
         println!("      {} <-> {}", p.0, p.1);

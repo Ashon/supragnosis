@@ -9,8 +9,10 @@ const CURATION_GRAB_BAG_MIN: usize = 10;
 
 /// The conservative merge band floor (resolution-identity.md Section 3): embedding cosine at or
 /// above this makes a distinct-name entity pair a merge candidate. Deliberately high - a candidate
-/// is a hypothesis for review, and the gate (not the score) commits (Principle 15/19).
-const SIM_CANDIDATE: f32 = 0.85;
+/// is a hypothesis for review, and the gate (not the score) commits (Principle 15/19). Raised from
+/// 0.85: the default model scores short sibling names near 1, and the pairs between the two floors
+/// were noise or pairs the name-variant ladder already finds.
+const SIM_CANDIDATE: f32 = 0.95;
 /// Nearest entities considered per node when scanning the merge band (cost bound - the retrieval aid
 /// returns a ranked list; only the closest few are plausible merge candidates).
 const MERGE_BAND_K: usize = 8;
