@@ -535,6 +535,62 @@ fn p18_reserved_surface_namespace_is_refused_at_every_ingest_door() {
     observe_with(Some("file:///notes.md"), "sourced text").expect("a normal source_ref must pass");
 }
 
+/// guard (Principle 18, mandatory lineage): `derived_from` is how a derived record is traced back
+/// to its source, and the log keeps whatever it is given for good. A 12-character prefix, the way an
+/// agent once copied ids out of a review packet, names nothing a lineage walk can reach, so observe
+/// refuses it with the entry named and the log unchanged. Only the shape is checked: a full id is
+/// kept as given, whether or not this node holds the parent.
+#[test]
+fn p18_observe_refuses_a_lineage_entry_that_is_not_a_full_id() {
+    let (store, engine) = engine();
+    let observe_from = |derived_from: Vec<String>| {
+        engine.observe(ObserveInput {
+            content: "built on an earlier record".into(),
+            workspace: None,
+            source_ref: None,
+            confidence: None,
+            on_behalf_of: None,
+            derived_from,
+            entities: vec![],
+            relations: vec![],
+        })
+    };
+    let parent = engine
+        .observe(ObserveInput {
+            content: "the earlier record".into(),
+            workspace: None,
+            source_ref: None,
+            confidence: None,
+            on_behalf_of: None,
+            derived_from: vec![],
+            entities: vec![],
+            relations: vec![],
+        })
+        .expect("observe")
+        .observation_id;
+    let count = || store.all_observations(Some(WS)).expect("log").len();
+    let before = count();
+
+    for bad in [parent[..12].to_string(), parent.to_uppercase(), format!("{parent}0")] {
+        let Err(err) = observe_from(vec![parent.clone(), bad.clone()]) else {
+            panic!("a lineage entry that is not a full id must be refused: {bad}");
+        };
+        let said = err.to_string();
+        assert!(said.contains(&bad) && said.contains("full id"), "{said}");
+    }
+    assert_eq!(count(), before, "a refused observe appends nothing");
+
+    let unheld = "0".repeat(64);
+    let kept = observe_from(vec![parent.clone(), unheld.clone()]).expect("full ids are taken");
+    let mut lineage = store
+        .get_observation(&kept.observation_id)
+        .expect("read")
+        .expect("stored")
+        .derived_from;
+    lineage.sort();
+    assert_eq!(lineage, vec![unheld, parent], "the lineage is kept as given");
+}
+
 /// guard (resolution.md R5, proposal-workflow.md Section 9 fast-path): a merged demotion pushes
 /// the target BELOW its base evaluation - the gate overrides in both directions, so demoting the
 /// recency winner flips the belief to the surviving side.

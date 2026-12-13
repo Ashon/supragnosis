@@ -1066,6 +1066,62 @@ fn p23_a_well_formed_merge_passes_its_checks_and_commits() {
     assert_eq!(engine.get_proposal(None, &proposal).expect("get").expect("p").state, "merged");
 }
 
+/// GIVEN an entity_merge its proposer withdrew, WHEN a merge is cast on it from either surface, THEN
+/// the surface refuses and says why, and the log is unchanged: a withdrawal closes a proposal for
+/// good (proposal-workflow.md 7.1 (d), Section 8). The fold does not check this yet (Section 4
+/// [impl]), so the refusal is the guard on the local write path. A rejected proposal is another
+/// matter - its rejection is provisional, and a late merge still commits it (I16).
+#[test]
+fn p23_a_merge_on_a_withdrawn_proposal_is_refused_and_a_rejected_one_still_merges() {
+    let (store, engine) = engine();
+    observe(&engine, "duplicates", &["Postgres", "PostgreSQL"]);
+    let (a, b) = (Entity::make_id(WS, "postgres"), Entity::make_id(WS, "postgresql"));
+    let open = |rationale: &str| {
+        engine
+            .propose(ProposeInput {
+                workspace: None,
+                kind: "entity_merge".into(),
+                targets: vec![a.clone(), b.clone()],
+                into: Some(b.clone()),
+                tier: None,
+                rationale: Some(rationale.into()),
+                affected_types: vec![],
+                source_ref: None,
+                on_behalf_of: Some("agent".into()),
+            })
+            .expect("propose")
+    };
+    let review = |proposal: &str, decision: &str, surface: VerdictSurface| {
+        engine.review_proposal(
+            None,
+            proposal.to_string(),
+            decision.into(),
+            None,
+            Some("ashon".into()),
+            surface,
+        )
+    };
+    let state =
+        |proposal: &str| engine.get_proposal(None, proposal).expect("get").expect("p").state;
+    let case = Case::new("Principle 23 (7.1 d)", "a withdrawal closes a proposal for good");
+
+    let withdrawn = open("same database");
+    review(&withdrawn, "withdraw", VerdictSurface::Agent).expect("the proposer withdraws");
+    let before = snapshot(store.as_ref());
+    for surface in [VerdictSurface::Agent, VerdictSurface::Console] {
+        let refused = review(&withdrawn, "merge", surface)
+            .expect_err("a merge on a withdrawn proposal must be refused");
+        assert!(refused.to_string().contains("withdrawn"), "the refusal must say why: {refused}");
+    }
+    case.changed_nothing(&before, &snapshot(store.as_ref()));
+    assert_eq!(state(&withdrawn), "withdrawn");
+
+    let rejected = open("one database, two spellings");
+    review(&rejected, "reject", VerdictSurface::Console).expect("reject");
+    review(&rejected, "merge", VerdictSurface::Console).expect("a late merge is taken (I16)");
+    assert_eq!(state(&rejected), "merged", "a rejection is provisional");
+}
+
 /// GIVEN a recall proposal, WHEN an agent-surface merge is cast on it, THEN the surface refuses and
 /// the log is unchanged - and a comment through the same surface is accepted and appends exactly
 /// one observation that decides nothing. A recall verdict is a human's direct act (P23, I17): the

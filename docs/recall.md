@@ -279,7 +279,10 @@ and fourth steps can be followed day by day, without a new tool:
   node-local usage signal consolidation.md Section 4.1 keeps out of the converged ordering.
   `derived_from` is knowledge in the log, the same on every node. An agent that copies a record's
   link into it names the record: `observe` takes off the `supragnosis://observation/` scheme and
-  the index mark before it keeps the id.
+  the index mark before it keeps the id. What is left must be a full id, 64 lowercase hex
+  characters; `observe` refuses anything else, such as a prefix, naming the entry, since nothing
+  could trace it back (Principle 18). Only the shape is checked: the parent may live in another
+  workspace or not have synced yet.
 - **Open: a citation and the recall weight.** consolidation.md Section 4.3 lowers the weight of an
   observation that has a `derived_from` and one attestation ("derived-and-alone", 0.6), the P18
   shape of a claim built on another with nothing to corroborate it. A record that cites the

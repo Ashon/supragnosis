@@ -4267,6 +4267,9 @@ const REGISTRY: &[(u8, &str, &[Clause])] = &[
              binding in the canon policy is what replaces marker trust (resolution.md Section 6, \
              federation.md F13/Phase 5)",
         )),
+        c("a lineage entry names a record by its full id: observe refuses any other string, \
+           since nothing could trace it back",
+          Evidence::Scenario(&["p18_observe_refuses_a_lineage_entry_that_is_not_a_full_id"])),
     ]),
     (19, "Deterministic Core, Probabilistic Edge", &[
         c("a failing probabilistic edge degrades and never blocks a write, and says so rather than \
@@ -4404,8 +4407,9 @@ const REGISTRY: &[(u8, &str, &[Clause])] = &[
             "M4 Phase 5 - the fold checks only the blocking gate of 7.1's validity conditions: a \
              proposal never pins its base (I7), Stale is never computed, a verdict is not bound to \
              a base (I12), and a merge verdict cast after a withdrawal still folds to merged (no \
-             Open-state check). Recorded in architecture.md Section 14 and the [impl] note in \
-             proposal-workflow.md Section 4",
+             Open-state check), so one that arrives replicated commits; the local review surface \
+             refuses one, its own clause below. Recorded in architecture.md Section 14 and the \
+             [impl] note in proposal-workflow.md Section 4",
         )),
         c("self-attestation is computed from the proposer and reviewer",
           Evidence::Characterized(
@@ -4438,6 +4442,13 @@ const REGISTRY: &[(u8, &str, &[Clause])] = &[
             "proposal_open_verdict_fold",
             "i16_merge_absorbs_over_conflicting_reject_in_any_order",
             "p23_a_proposal_alone_changes_nothing_only_the_verdict_commits",
+          ])),
+        // Split out of the base-binding clause above, whose fold half stays owed: on this node's
+        // own write path, 7.1 (d) holds for a withdrawal, and a rejection stays provisional (I16).
+        c("the review surface refuses a merge on a withdrawn proposal, and a rejected one still \
+           takes a late merge",
+          Evidence::Scenario(&[
+            "p23_a_merge_on_a_withdrawn_proposal_is_refused_and_a_rejected_one_still_merges",
           ])),
     ]),
     (24, "Operational Posture", &[
@@ -4507,14 +4518,14 @@ const BULLETS: &[(u8, &[&[u8]])] = &[
     (17, &[&[], &[1], &[1, 4], &[2, 3, 6], &[5]]),
     // C4 (untrusted text never becomes markup in the review console) answers the headline - every
     // write is an attack surface, including the one that reaches the person deciding on it.
-    (18, &[&[4], &[1, 5], &[5], &[5], &[1, 2], &[1, 3, 6]]),
+    (18, &[&[4], &[1, 5], &[5, 7], &[5], &[1, 2], &[1, 3, 6]]),
     (19, &[&[], &[1, 2], &[3], &[4]]),
     (20, &[&[], &[1], &[2]]),
     (21, &[&[], &[2], &[1], &[3], &[4]]),
     (22, &[&[], &[3], &[1], &[2]]),
     (
         23,
-        &[&[], &[5, 8, 12, 13], &[1], &[1, 3, 4, 7], &[2, 6, 9], &[14], &[10], &[11]],
+        &[&[], &[5, 8, 12, 13], &[1], &[1, 3, 4, 7, 15], &[2, 6, 9], &[14], &[10], &[11]],
     ),
     (24, &[&[], &[1, 2], &[4], &[3], &[5], &[6]]),
 ];
