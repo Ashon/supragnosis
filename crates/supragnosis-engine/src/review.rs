@@ -35,7 +35,9 @@ impl Engine {
         // anywhere else would decide nothing and stay in the log for good. So a verdict that names no
         // proposal of this workspace is refused here, with nothing said about any other workspace.
         // A replicated verdict never passes through here, so arrival order is still the fold's to
-        // tolerate.
+        // tolerate. The state the refusals below read is read and written under the write lock, as
+        // propose does, so a withdrawal cannot land between the read and the verdict's write.
+        let _write = self.write_guard.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let views = self.fold_proposals(Some(&workspace), cx)?;
         let Some(view) = views.get(&proposal) else {
             return Err(ObserveError::Invalid(format!(
@@ -54,7 +56,8 @@ impl Engine {
             if view.state == "withdrawn" {
                 return Err(ObserveError::Invalid(format!(
                     "proposal {proposal} was withdrawn, and a withdrawal closes it for good - a \
-                     merge on it is refused. Open a new proposal if the change is still wanted"
+                     merge on it is refused. Open a new proposal with a different rationale if the \
+                     change is still wanted"
                 )));
             }
             // I17: a recall verdict is a human's direct act. The fold would not count a recall
@@ -105,7 +108,6 @@ impl Engine {
         };
         let obs = Observation::with_assertions(content, prov, assertions);
         let id = obs.id.clone();
-        let _write = self.write_guard.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         self.refuse_secrets(&obs)?;
         let app_key = obs.provenance.first().map(|p| attestation_key(&obs.id, p));
         // Proposal state is a read-time fold over the log, but a merged gate verdict changes the

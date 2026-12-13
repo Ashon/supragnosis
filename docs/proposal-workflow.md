@@ -408,7 +408,9 @@ function of the log set alone (I2).
   principal comparison of I9, which waits for principal identity (M4 Phase 5). In a solo
   deployment there is one principal, so every withdrawal is the proposer's. The coverage
   registry carries it under I9 as owed. *(Added 2026-10-22, from the audit of that day: the
-  rule was stated here and tracked nowhere.)*
+  rule was stated here and tracked nowhere.)* Since `review` refuses a merge on a withdrawn
+  proposal (Section 4 [impl]), a withdrawal by someone other than the proposer also blocks a
+  merge on this node's write path; the solo assumption carries that until I9.
 - **Reversal** = undoing a promotion is always a new proposal (demotion). **Merged is an
   absorbing state and thus immutable** (I16). But Rejected is provisional, so a
   late-arriving valid merge raises the conclusion to Merged even without a new proposal -
