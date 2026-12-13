@@ -47,6 +47,16 @@ impl Engine {
         // not the gate: the fold is what enforces (a replicated verdict never reaches this path), so
         // this exists to say WHY rather than to let the caller discover a "blocked" state later.
         if decision == "merge" {
+            // 7.1 (d): a merge counts only on an Open proposal, and a withdrawal closes one for good
+            // (proposal-workflow.md Section 8). The fold does not check it yet (Section 4 [impl]),
+            // so this refusal is the guard on this node's own write path. A rejected proposal is
+            // still open to a late merge (I16) and is not refused.
+            if view.state == "withdrawn" {
+                return Err(ObserveError::Invalid(format!(
+                    "proposal {proposal} was withdrawn, and a withdrawal closes it for good - a \
+                     merge on it is refused. Open a new proposal if the change is still wanted"
+                )));
+            }
             // I17: a recall verdict is a human's direct act. The fold would not count a recall
             // merge cast from the agent surface (it reads the marker off the log), so refuse here
             // and say where to decide - the same courtesy as the blocking checks below.

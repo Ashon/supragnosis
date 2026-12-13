@@ -200,7 +200,11 @@ pin its base at open (I7), Stale is never computed, and a verdict is not bound t
 recomputed per I13 - so a merge verdict cast after a withdrawal still folds to merged:
 the diagram above has no such edge, and while the absorbing rule of I16 decides the
 genuinely concurrent case in merge's favor, the sequential case should be invalid under
-(d) and is not yet. The debt is recorded in architecture.md Section 14 and the coverage
+(d) and is not yet in the fold. The write path holds (d) for a withdrawal on its own
+node: `review` refuses a merge on a proposal the fold reads as withdrawn, on every
+surface, before it writes anything, and still takes a late merge on a rejected one (I16).
+A merge verdict that arrives replicated never passes through `review`, so the fold rule
+stays owed. The debt is recorded in architecture.md Section 14 and the coverage
 registry, owed to M4 Phase 5 together with the quorum/revise rules of Section 13.
 I17's fold half IS in: a merge verdict on a `recall` counts only when it carries the
 engine-stamped console marker (resolution.md Section 6) and is otherwise demoted to a comment,

@@ -25,7 +25,7 @@ pub struct ObserveRequest {
     /// (Optional) Delegation subject - the person/principal this agent acts on behalf of (e.g. "ashon").
     #[serde(default)]
     pub on_behalf_of: Option<String>,
-    /// (Optional) Ids of the observations this knowledge was derived from: the records you read that shaped it. Lineage, for contamination tracking.
+    /// (Optional) Full ids (or links) of the observations this knowledge was derived from: the records you read that shaped it. Lineage, for contamination tracking; a prefix is refused.
     #[serde(default)]
     pub derived_from: Vec<String>,
     /// The things this fragment is about, each with its name and type. Optional, but a record with

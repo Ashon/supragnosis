@@ -61,6 +61,11 @@ pub(crate) fn reject_reserved_source_ref(source_ref: Option<&str>) -> Result<(),
     Ok(())
 }
 
+/// Whether `s` has the shape of an observation id: the 64 lowercase hex digits of its content hash.
+fn is_observation_id(s: &str) -> bool {
+    s.len() == 64 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
 impl Engine {
     /// Refuses to append an observation carrying credential-shaped text (Principle 17: the
     /// secret-redaction hook at ingest).
@@ -219,6 +224,16 @@ impl Engine {
                     r.kind
                 )));
             }
+        }
+        // Lineage names a record by its id (Principle 18: a derived assertion is traceable back to
+        // its source). A prefix or any other string names nothing a lineage walk can reach, and the
+        // log keeps it for good, so it is refused like the empty directives above. Its shape only:
+        // the parent may live in another workspace or not have synced yet.
+        if let Some(bad) = input.derived_from.iter().find(|d| !is_observation_id(d)) {
+            return Err(ObserveError::Invalid(format!(
+                "derived_from entry '{bad}' is not an observation id - lineage needs the full id, \
+                 64 lowercase hex characters, as search hits and get_entity give it, not a prefix"
+            )));
         }
         let workspace = input.workspace.unwrap_or_else(|| self.default_workspace.clone());
         let prov =

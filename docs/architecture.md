@@ -1058,7 +1058,8 @@ Each milestone does not satisfy the entire set of principles at once. Below is a
   conditions in proposal-workflow.md 7.1 the fold checks only (b), the blocking gate: (a) authority is the
   self-approval gap above, (c) base match and (d) the Open-state check are unimplemented - one concrete consequence
   of the missing (d) is that a merge verdict cast after a withdrawal still folds to merged, an edge the Section 4
-  state machine does not have - and (e) automatic-verdict routing re-validation (I15) rides the auto-merge executor
+  state machine does not have (`review` refuses such a merge on the local write path; one that arrives replicated
+  still commits) - and (e) automatic-verdict routing re-validation (I15) rides the auto-merge executor
   already recorded as M4+. Low-stakes while solo (proposer and reviewer are the same principal, so a stale-diff
   approval is self-inflicted), and coming due with multi-principal operation.
   -> **M4 Phase 5** (with the quorum/revise rules of proposal-workflow.md Section 13).
