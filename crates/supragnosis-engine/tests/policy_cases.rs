@@ -1155,6 +1155,8 @@ fn p23_the_agent_surface_refuses_an_entity_merge_or_split_and_the_console_still_
 
     let merge = propose(&engine, "entity_merge", vec![a.clone(), b.clone()], Some(b.clone()), None);
     refuse(&merge);
+    review(&merge, "comment", VerdictSurface::Agent).expect("an agent may still comment");
+    assert_eq!(state(&merge), "open", "a comment decides nothing");
     review(&merge, "merge", VerdictSurface::Console).expect("the person merges it");
     assert_eq!(state(&merge), "merged");
 

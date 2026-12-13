@@ -506,8 +506,10 @@ Operating principles:
   says the merge is the person's act on the app's Review page; a comment, a reject or a
   withdrawal is still taken there, and the console merges as before. It guards this node's
   write path only: the fold still counts such a merge that arrives replicated, and the merges
-  agents committed before the rule stay merged. An agent's merge on a `claim_promotion`
-  (capped at host_signed, resolution.md Section 6) or a `claim_demotion` still commits.
+  agents committed before the rule stay merged. Revisit the fold-side rule when an agent merge
+  lands that the person did not want, or before a second person or node shares a workspace.
+  An agent's merge on a `claim_promotion` (capped at host_signed, resolution.md Section 6) or
+  a `claim_demotion` still commits.
 
 ---
 
