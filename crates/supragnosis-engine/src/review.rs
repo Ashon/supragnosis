@@ -72,6 +72,19 @@ impl Engine {
                         .into(),
                 ));
             }
+            // Entity identity is the person's call until I9 is built (proposal-workflow.md
+            // Section 10 [impl]): the agent surface does not merge an entity_merge or an
+            // entity_split. Write path only; the fold still counts one that arrives replicated.
+            if matches!(view.kind.as_str(), "entity_merge" | "entity_split")
+                && surface == VerdictSurface::Agent
+            {
+                return Err(ObserveError::Invalid(format!(
+                    "merging an {} is the person's act on the Review page of the Supragnosis app, \
+                     not this surface's. A `comment` is accepted here, and so is a `reject`, or a \
+                     `withdraw` of a proposal you opened",
+                    view.kind
+                )));
+            }
             // 7.1 (f): the fold would read this merge as a comment, so say why instead of taking it.
             if !has_commit_effect(&view.kind) {
                 return Err(ObserveError::Invalid(format!(

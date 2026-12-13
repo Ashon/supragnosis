@@ -1122,6 +1122,64 @@ fn p23_a_merge_on_a_withdrawn_proposal_is_refused_and_a_rejected_one_still_merge
     assert_eq!(state(&rejected), "merged", "a rejection is provisional");
 }
 
+/// GIVEN an entity_merge and an entity_split, WHEN an agent-surface merge is cast on either, THEN
+/// the surface refuses and says where the merge is decided, and the log is unchanged; the person's
+/// console merge of the same proposal still commits it, and an agent's reject is still taken.
+/// Entity identity is the person's call until I9 is built (proposal-workflow.md Section 10 [impl]).
+#[test]
+fn p23_the_agent_surface_refuses_an_entity_merge_or_split_and_the_console_still_merges() {
+    let (store, engine) = engine();
+    observe(&engine, "duplicates", &["Postgres", "PostgreSQL"]);
+    let (a, b) = (Entity::make_id(WS, "postgres"), Entity::make_id(WS, "postgresql"));
+    let review = |proposal: &str, decision: &str, surface: VerdictSurface| {
+        engine.review_proposal(
+            None,
+            proposal.to_string(),
+            decision.into(),
+            None,
+            Some("ashon".into()),
+            surface,
+        )
+    };
+    let state =
+        |proposal: &str| engine.get_proposal(None, proposal).expect("get").expect("p").state;
+    let case = Case::new("Principle 23", "entity identity is the person's call until I9");
+    let refuse = |proposal: &str| {
+        let before = snapshot(store.as_ref());
+        let refused = review(proposal, "merge", VerdictSurface::Agent)
+            .expect_err("the agent surface must refuse an identity merge");
+        assert!(refused.to_string().contains("Review page"), "say where to decide: {refused}");
+        case.changed_nothing(&before, &snapshot(store.as_ref()));
+        assert_eq!(state(proposal), "open");
+    };
+
+    let merge = propose(&engine, "entity_merge", vec![a.clone(), b.clone()], Some(b.clone()), None);
+    refuse(&merge);
+    review(&merge, "merge", VerdictSurface::Console).expect("the person merges it");
+    assert_eq!(state(&merge), "merged");
+
+    let split = propose(&engine, "entity_split", vec![merge], None, None);
+    refuse(&split);
+    review(&split, "merge", VerdictSurface::Console).expect("the person splits it");
+    assert_eq!(state(&split), "merged");
+
+    let again = engine
+        .propose(ProposeInput {
+            workspace: None,
+            kind: "entity_merge".into(),
+            targets: vec![a, b.clone()],
+            into: Some(b),
+            tier: None,
+            rationale: Some("merge them again".into()),
+            affected_types: vec![],
+            source_ref: None,
+            on_behalf_of: Some("agent".into()),
+        })
+        .expect("propose");
+    review(&again, "reject", VerdictSurface::Agent).expect("an agent may still reject");
+    assert_eq!(state(&again), "rejected");
+}
+
 /// GIVEN a recall proposal, WHEN an agent-surface merge is cast on it, THEN the surface refuses and
 /// the log is unchanged - and a comment through the same surface is accepted and appends exactly
 /// one observation that decides nothing. A recall verdict is a human's direct act (P23, I17): the

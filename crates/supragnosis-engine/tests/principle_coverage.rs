@@ -4450,6 +4450,13 @@ const REGISTRY: &[(u8, &str, &[Clause])] = &[
           Evidence::Scenario(&[
             "p23_a_merge_on_a_withdrawn_proposal_is_refused_and_a_rejected_one_still_merges",
           ])),
+        // The narrower rule that holds until I9's principal check is built (proposal-workflow.md
+        // Section 10 [impl]): on this node's write path, entity identity is the person's call.
+        c("the agent surface refuses to merge an entity_merge or an entity_split, and the person's \
+           console merge still commits it",
+          Evidence::Scenario(&[
+            "p23_the_agent_surface_refuses_an_entity_merge_or_split_and_the_console_still_merges",
+          ])),
     ]),
     (24, "Operational Posture", &[
         c("a subsystem that cannot come up leaves the node serving, and says what it disabled",
@@ -4525,7 +4532,16 @@ const BULLETS: &[(u8, &[&[u8]])] = &[
     (22, &[&[], &[3], &[1], &[2]]),
     (
         23,
-        &[&[], &[5, 8, 12, 13], &[1], &[1, 3, 4, 7, 15], &[2, 6, 9], &[14], &[10], &[11]],
+        &[
+            &[],
+            &[5, 8, 12, 13],
+            &[1],
+            &[1, 3, 4, 7, 15],
+            &[2, 6, 9],
+            &[14],
+            &[10, 16],
+            &[11],
+        ],
     ),
     (24, &[&[], &[1, 2], &[4], &[3], &[5], &[6]]),
 ];

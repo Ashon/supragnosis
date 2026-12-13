@@ -499,6 +499,15 @@ Operating principles:
   that promotion carries a "self-attested" mark so it is distinguished in trust evaluation
   when synced to another canon (Principle 18) - it removes the friction of working alone
   while preserving trust when federating.
+  *[impl]* The principal comparison is not built (Section 8 [impl], M4 Phase 5), and agents
+  act on behalf of the one person the console is, so I9 as written would refuse nothing
+  today. A narrower rule holds until it is built: `review` refuses a merge on an
+  `entity_merge` or `entity_split` from the agent surface, before it writes anything, and
+  says the merge is the person's act on the app's Review page; a comment, a reject or a
+  withdrawal is still taken there, and the console merges as before. It guards this node's
+  write path only: the fold still counts such a merge that arrives replicated, and the merges
+  agents committed before the rule stay merged. An agent's merge on a `claim_promotion`
+  (capped at host_signed, resolution.md Section 6) or a `claim_demotion` still commits.
 
 ---
 
