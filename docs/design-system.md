@@ -795,7 +795,7 @@ Everything that waits for a person's decision, in one place, split in three:
   drafts, listed apart from published proposals and marked as drafts (dreaming.md Section 8); then
   contested beliefs - those that tie on trust (resolution.md Section 4.1), an entity's type or a
   type's definition (IR5). Each row says what it asks: "Ledger's type: Table or Concept?".
-- **Suggestions**: merge suggestions, name variants and names two workspaces share. A suggestion
+- **Suggestions**: name variants, merge suggestions and names two workspaces share. A suggestion
   offers "Propose", which opens a proposal and decides nothing; a name two workspaces share is two
   entities, so it offers only Show on the map. *(Revised by step 51a: the shared name offered Propose
   in words, which a merge across workspaces cannot be.)* The shared-name row is titled by the name as
@@ -6146,6 +6146,10 @@ No row needs a principle changed.
   - a report without the count says nothing by name, as before this step.
   The two counts are separate, never a total: a pair both near in meaning and alike in name is in
   each. The empty queue still says "No suggestions here." below the line.
+  *(Revised 2026-12-13 by the author: the sentence by name now comes before the "By meaning" one.
+  Since then Suggestions lists the name variants before the merge band (resolution-identity.md
+  Section 3's revision of the same day), and the line follows the list. The counts are unchanged.
+  The list shows a pair both near and alike once, as its two-member name variant.)*
 - **Everywhere.** The read tier answers the same report, and a union over workspaces (`*`) adds the
   counts, which is exact, since a ladder pair never spans workspaces.
 - **The agent.** The `curate` prompt says that a nonzero `name_ladder.held_back` beside an empty
