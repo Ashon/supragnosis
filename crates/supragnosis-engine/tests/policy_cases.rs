@@ -1479,6 +1479,42 @@ fn p23_a_decided_rename_stays_merged_when_rows_land_in_the_old_name_later() {
     assert_eq!(engine.renamed_to("old").expect("marker").as_deref(), Some("new"));
 }
 
+/// GIVEN a decided rename of "old" and an older record in "side", WHEN the re-key copies "side" into
+/// "old" or a migration runs in "old", THEN both are refused: their rows carry their sources' older
+/// HLCs, so they would land inside the rename's prefix with no copy in "new" and turn it back (I16).
+/// Nothing is renamed into "old" either, and copying "old" on into "new" leaves the rename merged.
+#[test]
+fn p23_nothing_is_copied_into_a_renamed_name_so_a_decided_rename_stays_merged() {
+    let (store, engine) = engine();
+    let pause = || std::thread::sleep(std::time::Duration::from_millis(3));
+    observe_in(&engine, "side", "a row older than the rename", &["Side"]);
+    pause();
+    observe_in(&engine, "old", "a row in old", &["Old"]);
+    observe_in(&engine, "other", "a row in other", &["Other"]);
+    pause();
+    let renamed = engine.rename_workspace("old", "new", &[]).expect("rename");
+    let holds = || {
+        let state = engine.get_proposal(None, &renamed.proposal).expect("get").expect("p").state;
+        assert_eq!(state, "merged");
+        assert_eq!(engine.renamed_to("old").expect("marker").as_deref(), Some("new"));
+    };
+    pause();
+    let rows = every_row(&store);
+    let refused = engine.rekey_workspace("side", "old", false).expect_err("no copy into old");
+    assert!(refused.to_string().contains("renamed to new"), "{refused}");
+    let refused = engine.migrate_legacy_ids("old").expect_err("no migration in old");
+    assert!(refused.to_string().contains("renamed to new"), "{refused}");
+    assert_eq!(every_row(&store), rows, "a refusal writes nothing");
+    holds();
+    engine
+        .rename_workspace("other", "old", &[])
+        .expect_err("nothing is renamed into old");
+    engine
+        .rekey_workspace("old", "new", false)
+        .expect("copying on into new is a copy");
+    holds();
+}
+
 /// GIVEN an open rename, WHEN the agent surface opens one or merges one, THEN it is refused and
 /// nothing is written; the console's generic review refuses too, and a console merge without the
 /// rename act's stamp (as an older build casts it) is a comment.
