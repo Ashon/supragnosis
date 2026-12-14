@@ -6,8 +6,13 @@
 > old name, and the copies stay. Nothing about entity identity changes: each workspace keeps its
 > own ids, checks, glossary and fold.
 >
-> Status: **draft, for the author's decision.** The author chose this shape on 2026-12-13 ("re-key
-> based, smaller"). D1-D8 are recommendations. Nothing is built.
+> Status: **approved.** The author chose this shape on 2026-12-13 ("re-key based, smaller") and
+> approved D1-D8 the same day. Step 1 (Section 6) is built.
+>
+> Revised 2026-12-15 with step 1 (PR #437): D1 names the rename's target, what Review does with a
+> rename, and why a decided rename stays decided on this node; D2 names the inner forms of `propose`
+> and `review` and says the act fails rather than leave a rename pending; Section 4's I2 and I16 rows,
+> Section 5 and Section 6 step 2 follow.
 
 ## 1. Why this exists
 
@@ -63,8 +68,9 @@ Options:
 - (c) **A proposal kind.** The kind is a string inside the payload, so no stored or wire type
   changes.
 
-**Recommendation: (c).** The proposal is filed in a, with `into: b`, and is opened and decided by
-one console act, as Settle opens and decides a promotion. It is durable because a proposal is an
+**Recommendation: (c).** The proposal is filed in a, with `targets: [a]` and `into: b`, and is
+opened and decided by one console act, as Settle opens and decides a promotion. A payload check holds
+that its one target is the workspace it is filed in. It is durable because a proposal is an
 observation in a's log: appended, never removed.
 
 The marker in effect for a is the `into` of a's latest decided `workspace_rename`, ordered by the
@@ -85,8 +91,16 @@ lets a check run there only if it is monotone in the growing log, until I7's fix
   - a holds no open proposal but this one, and no decided `entity_merge` or `entity_split` (D5);
   - a carries no marker and is no marker's target, and b carries no marker (D5).
 
+  The copy condition reads a's rows in the prefix and finds their copies anywhere in the log: a
+  re-key carries its source's attestations, so a copy's HLC can order on either side of the verdict.
+
   A row, verdict or rename that comes later cannot flip these. A concurrent earlier-HLC event
-  could, so validity is final at causal stability (I16, federation.md 7a). This node has no sync.
+  could, so validity is final at causal stability (I16, federation.md 7a), and on one node it holds
+  because **no local path adds an earlier-HLC row to a renamed name**: `rekey_workspace` refuses a
+  renamed name as its target, and `migrate_legacy_ids` refuses to run in one (D5). Each condition is
+  monotone, but the set of markers is not: a late copy can make a pending rename valid at its old
+  HLC, and its marker can then un-decide a later rename. So no local path leaves a stamped rename
+  pending: the act reads the copy condition before it casts (D2). This node has no sync.
 - **At the act only, as courtesies of `propose` and the console:** the node default (read from the
   node's config) is refused as a or b, and so is a pair whose sharing differs (D5). These read
   config, which the fold never does, so two nodes fold one log alike (P16).
@@ -100,6 +114,10 @@ Other rules:
 - **The agent surface refuses with a reason and stores nothing.** `propose` refuses the kind, and
   `review` refuses a merge on it, as review.rs refuses a recall merge: "a rename is the person's
   act in the Supragnosis app".
+- **Review's Accept on a rename is refused** with "do the rename again to finish it": only the act
+  writes the stamp, so an Accept from Review would be a silent comment. Reject and withdraw are
+  accepted, which drops a half-done act; its copies stay in b. `propose` refuses the kind on the
+  console's paths too: only the act opens one.
 - **A crash between the console's open and its verdict** is finished by doing the act again.
   `propose` already finds a waiting identical act (design-system.md Section 29.23), and the console
   casts its verdict on that proposal. `still_holds` gains this kind: an open rename holds; a merged
@@ -119,8 +137,8 @@ The daemon is the single writer, so the console's Rename runs in it, with no sto
 2. **`reproject(b)`,** always, even when nothing new was copied.
 3. **The marker:** the open and the console verdict.
 
-`rekey_workspace` and `reproject` each take the guard today (maintenance.rs), so each gains an inner
-form that expects it held. While the guard is held, no write naming a can land between the copy and
+`rekey_workspace`, `reproject`, `propose` and `review` each take the guard (maintenance.rs,
+propose.rs, review.rs), so each gains an inner form that expects it held. While the guard is held, no write naming a can land between the copy and
 the marker. Writes wait for the rename, including the embedding of b's new rows, which `reproject`
 otherwise computes before it locks. Case 2, the largest, copies 107 rows. A run cut short by a crash
 is finished by running it again: the re-key counts what is already there, and `propose` finds the
@@ -133,6 +151,14 @@ prefix checks and the courtesies, for example:
 - "After this, a reads as b and is left out of All. Its records stay in the log."
 
 A failed check reads its own sentence, and Rename is disabled.
+
+**The act fails rather than leave a rename pending.** After the copy it reads the copy condition over
+the log its verdict's prefix will be, and casts nothing if it fails. A local row orders by its
+millisecond and the prefix is strict, so the act casts its verdict only once the clock has passed
+the log's last row; otherwise a withdraw of the same millisecond would read open in the prefix. If
+the fold still does not
+decide its verdict merged, as a clock stepped back could make it (Section 5), `rename_workspace`
+returns an error saying so, never an answer that reads open.
 
 **Merges are not replayed.** `rekey_workspace` never replayed them; the 10 of Section 2 were
 opened separately. The five cases hold none, so D5 refuses a source that holds a decided merge, and
@@ -191,7 +217,10 @@ Two writes keep their workspace:
   0.11.0, so it gates nothing. This is the minimal guard against a leak that CLAUDE.md exempts from
   proportion. The check is one config read at the act.
 - **No chains.** A name that is already marked, or is a rename's target, cannot be renamed, and
-  nothing is renamed into a marked name. So no cycle can form on one node. If a log ever holds a
+  nothing is renamed into a marked name. So no cycle can form on one node. Nothing is copied into a
+  marked name either: `rekey_workspace` refuses one as its target, and `migrate_legacy_ids` refuses
+  to run in one, since both write rows that order before the rename's verdict (D1). *(Added with
+  step 1.)* If a log ever holds a
   valid a -> b and b -> c, a concurrency only sync can produce, a read follows one marker and never
   a second. Chains are owed (Section 5).
 - **Undo** says plainly, before it is cast, that the records written under a's name since the
@@ -231,7 +260,8 @@ Options:
 - (b) **Keep it as it is**, adding to its help: "to rename a workspace, use Rename in the
   Supragnosis app; this copies and leaves the old name live".
 
-**Recommendation: (b).** The engine function is shared, so nothing is duplicated.
+**Recommendation: (b).** The engine function is shared, so nothing is duplicated. It refuses a
+renamed name as its target (D5).
 
 ### D8. The smallest surface
 
@@ -257,9 +287,9 @@ Checked against docs/principles.md and the proposal invariants.
 | P16 equal logs read equally | agrees - the fold reads no node config: the payload checks name the literal `default`, the node-default and sharing refusals run only at the act, and the marker is a fold of the log; an undo removes it, as a split removes forwarding (unmerge.md Section 7) |
 | P17 the workspace is the sharing unit | agrees - a rename between differently shared names is refused (D5) |
 | P23 and proposal-workflow.md 3.3 | revised - a sixth intent, renaming a workspace, as a seventh kind |
-| I2 a proposal folds its own workspace's events | agrees - unchanged: the rename and its verdict are filed and folded in a; only reads naming a look at the result |
+| I2 a proposal folds its own workspace's events | agrees, with one reach - the rename and its verdict are filed and folded in a, and only reads naming a look at the result; the marker conditions (D1) also read the renames filed in other workspaces, since a must be no marker's target. *(Revised with step 1.)* |
 | I13 the fold recomputes blocking checks | agrees - the kind's `blocking_checks` read the payload alone, so they are monotone, as Section 6's note requires |
-| I16 Merged is absorbing | agrees - a decided rename never reads Blocked later: its payload checks cannot change, and its other conditions read the prefix before its verdict, final at causal stability |
+| I16 Merged is absorbing | agrees - a decided rename never reads Blocked later: its payload checks cannot change, and its other conditions read the prefix before its verdict, final at causal stability and, on one node, because no local path adds an earlier-HLC row to a renamed name (D1, D5). *(Revised with step 1: the re-key and the migration could.)* |
 | 7.1 (f) | agrees - the kind is the first to carry the stamp |
 | I17 | revised - a rename's merge is the person's direct act, as a recall's, and the console marker proves the path, not a person |
 | P24 | agrees - writes by name are not refused; each refusal says why and where to act instead |
@@ -292,6 +322,13 @@ Checked against docs/principles.md and the proposal invariants.
   person would rather accept than type.
 - **The node default's copy** stays twice in the all-workspaces view. Revisit when a reader is
   misled by it.
+- **A clock stepped back.** A local row orders by its wall-clock `observed_at`, so a write to a after
+  a rename, on a clock stepped back past the verdict, lands in the prefix and can turn the rename
+  open. It is 7.1 (c)-(e)'s limit too. Revisit when a flip is seen, or local writes get a monotone
+  HLC.
+- **A copy is any row that cites its source.** The copy condition counts a row in b whose
+  `derived_from` names an a row, so an agent's row that only cites it counts. It is harmless while
+  the act re-keys everything first. Revisit when a rename reads valid with a row uncopied.
 
 ## 6. Steps
 
@@ -308,7 +345,9 @@ About 500 lines each, tests excluded.
    - one name resolution used by the MCP tools, the resources and the viewer's API (D3, D4);
    - the all-workspaces read that skips marked names, and `renamed_to` in the workspace list;
    - the by-id counterpart and the refusal of acts on an a id, at `propose` and the console;
-   - compatibility.md Section 7.
+   - compatibility.md Section 7;
+   - a cached marker read: the fold's rename decisions read the whole log, in `still_holds` and in
+     every fold that meets a rename's merge, and step 2 resolves a name on every call.
 
    Registry: the P3 row.
 3. **The preview and the viewer** (about 450):

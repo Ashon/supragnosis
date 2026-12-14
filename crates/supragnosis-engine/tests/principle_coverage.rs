@@ -4372,6 +4372,7 @@ const REGISTRY: &[(u8, &str, &[Clause])] = &[
             "i8_blocking_check_conclusion_is_arrival_order_independent",
             // A rename's checks read the payload, and its conditions the prefix before its verdict.
             "p23_a_decided_rename_stays_merged_when_rows_land_in_the_old_name_later",
+            "p23_nothing_is_copied_into_a_renamed_name_so_a_decided_rename_stays_merged",
         ])),
         // The state fold and the effect folds must give ONE answer to "did this merge commit":
         // a blocked gate merge that still granted tiers to its present targets was exactly the

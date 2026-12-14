@@ -250,7 +250,34 @@ impl Engine {
             on_behalf_of: None,
         };
         let opened = self.propose_locked(input, Some(VERDICT_SURFACE_CONSOLE), true)?;
+        // No stamped rename is left pending (D1): the copy condition is read before the verdict is
+        // cast, over the log the verdict's prefix will be, and an act the fold does not decide is
+        // an error, never an Ok that reads open.
+        if !undo {
+            let log = self.log(None, cx)?;
+            let all: Vec<&Observation> = log.iter().collect();
+            let missing = rename_copy_failures(&all, &log, from, to);
+            if !missing.is_empty() {
+                return refuse(format!("{from} cannot be renamed yet: {}", missing.join("; ")));
+            }
+        }
         if opened.state != "merged" {
+            // A local row orders by its millisecond, and the prefix is strict: a row of the same
+            // millisecond as the verdict, a withdraw just before it, would fall outside the prefix
+            // and the verdict would read the proposal still open. So the verdict waits for the clock
+            // to pass the log's last row; the guard keeps any other write out meanwhile.
+            let last = self.log(None, cx)?.iter().map(|o| ordering_hlc(o).wall).max().unwrap_or(0);
+            let mut now = self.clock.now_millis();
+            if last >= now && last - now < 1000 {
+                std::thread::sleep(std::time::Duration::from_millis(last - now + 1));
+                now = self.clock.now_millis();
+            }
+            if last >= now {
+                return refuse(format!(
+                    "this node's clock reads {now}, not after the log's last record at {last}, so \
+                     the rename would not be decided - do it again once the clock has passed it"
+                ));
+            }
             let verdict = Verdict {
                 decision: "merge".into(),
                 event: ProposalEventKind::Verdict,
@@ -263,6 +290,13 @@ impl Engine {
         }
         let views = self.fold_proposals(Some(from), &ReadCtx::default())?;
         let state = views.get(&opened.id).map(|v| v.state.clone()).unwrap_or_default();
+        if state != "merged" {
+            return refuse(format!(
+                "the rename {} reads {state}, not merged: the fold did not decide it - this \
+                 node's clock may have stepped back. Do the rename again",
+                opened.id
+            ));
+        }
         Ok(RenameReport { rekey, proposal: opened.id, state })
     }
 }

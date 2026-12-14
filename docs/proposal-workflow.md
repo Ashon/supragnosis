@@ -326,11 +326,14 @@ can cast opposing verdicts without knowing about each other.
   (c)-(e) read the log before the verdict, which a concurrent earlier-HLC event can still change,
   so a verdict's validity is final at causal stability (I16, federation.md 7a). A
   `workspace_rename`'s merge also reads three conditions at that prefix, beside (c)-(e): every row
-  of the workspace but proposal events has its re-keyed copy in the new name; the workspace holds
+  of the workspace in the prefix but proposal events has its re-keyed copy in the new name, a copy
+  found anywhere in the log, since a copy keeps its source's HLC; the workspace holds
   no open proposal but this one, and no decided `entity_merge` or `entity_split`; and neither it nor
   the new name carries a marker, and it is no marker's target. Its blocking checks read the payload
   alone, so no later row turns a decided rename Blocked. An undo, `into` naming the workspace
-  itself, reads none of the three ([workspace-rename.md](workspace-rename.md) D1). The rename is
+  itself, reads none of the three ([workspace-rename.md](workspace-rename.md) D1). On one node the
+  rename stays final because no local path adds an earlier-HLC row to a renamed name: the re-key
+  and the migration refuse one (D5). The rename is
   the first kind to carry (f)'s stamp: the Rename act writes `"effect": "workspace_rename"` into its
   merge, and any other merge of the kind is a comment.
 - The decision rule is a join over the chain pending <= reject <= merge. Since the join is

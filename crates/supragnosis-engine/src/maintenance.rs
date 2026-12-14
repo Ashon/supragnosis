@@ -134,7 +134,21 @@ impl Engine {
             )));
         }
         let _guard = self.write_guard.lock().unwrap_or_else(|e| e.into_inner());
+        self.refuse_marked(to, "copied into")?;
         self.rekey_locked(from, to, dry_run)
+    }
+
+    /// Refuses an act that would add rows to a renamed name: a re-key or a migration carries its
+    /// source's attestations, so its rows order before the rename's verdict, inside the prefix its
+    /// conditions read, and a decided rename would turn back (docs/workspace-rename.md D1, D5; I16).
+    pub(crate) fn refuse_marked(&self, workspace: &str, act: &str) -> Result<(), StoreError> {
+        match self.rename_decisions(&ReadCtx::default())?.markers.remove(workspace) {
+            Some((to, _)) => Err(StoreError::Backend(format!(
+                "{workspace} was renamed to {to}, and nothing is {act} a renamed name - name {to} \
+                 instead"
+            ))),
+            None => Ok(()),
+        }
     }
 
     /// [`Engine::rekey_workspace`] for a caller that holds the write guard: the rename act runs the
@@ -199,6 +213,7 @@ impl Engine {
     /// left as they are - see [`MigrateReport::skipped_proposal_events`]. Idempotent.
     pub fn migrate_legacy_ids(&self, workspace: &str) -> Result<MigrateReport, StoreError> {
         let _guard = self.write_guard.lock().unwrap_or_else(|e| e.into_inner());
+        self.refuse_marked(workspace, "migrated in")?;
         // A gate proposal names its target by the legacy id, which the successor does not carry,
         // so a demotion stops applying unless it travels as the clamp - as in a re-key.
         let gates = self.gate_grants(Some(workspace), &ReadCtx::default())?;
