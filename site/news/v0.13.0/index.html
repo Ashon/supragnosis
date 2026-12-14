@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>v0.13.0 - supragnosis news</title>
+  <meta name="description" content="Upgrade, then restart once; merging entities is the person's act, and fewer suggestions.">
+  <link rel="canonical" href="https://supragnosis.dev/news/v0.13.0/">
+  <meta name="theme-color" content="#08090d">
+  <meta property="og:title" content="v0.13.0 - supragnosis news">
+  <meta property="og:description" content="Upgrade, then restart once; merging entities is the person's act, and fewer suggestions.">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://supragnosis.dev/news/v0.13.0/">
+  <meta property="og:site_name" content="supragnosis">
+  <meta property="og:image" content="https://supragnosis.dev/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="alternate" type="application/rss+xml" title="supragnosis news" href="https://supragnosis.dev/news/feed.xml">
+  <link rel="icon" type="image/svg+xml" href="../../favicon.svg">
+  <link rel="preload" href="../../fonts/fraunces-5.3.0/fraunces-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../fonts/pretendard-1.3.9/pretendard-latin.css">
+  <link rel="stylesheet" href="../../style.css">
+  <!-- Visits are counted, as the Privacy page says; on supragnosis.dev only. -->
+  <script src="../../analytics.js" async></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="site-head wrap">
+    <a class="wordmark" href="../../">supragnosis</a>
+    <nav aria-label="Sections">
+      <a href="../../#how">How it works</a>
+      <a href="../../principles/">Principles</a>
+      <a href="../../#status">Status</a>
+      <a href="../../news/" aria-current="page">News</a>
+      <a href="https://github.com/Ashon/supragnosis#readme">Docs</a>
+      <a href="https://github.com/Ashon/supragnosis">GitHub</a>
+    </nav>
+  </header>
+
+  <!-- Written by e2e/tests/news_page.rs from docs/news, docs/releases and CHANGELOG.md
+       (docs/design-system.md Section 11b); edit those, not this page. -->
+  <main id="main">
+    <div class="wrap n-page">
+      <aside class="n-recent" aria-label="Recent news">
+        <p class="eyebrow">Recent</p>
+        <ol>
+          <li><a href="../v0.13.0/" aria-current="page">supragnosis v0.13.0<time datetime="2026-12-15">Dec 15, 2026</time></a></li>
+          <li><a href="../v0.12.0/">supragnosis v0.12.0<time datetime="2026-11-28">Nov 28, 2026</time></a></li>
+          <li><a href="../what-the-agents-remember/">What the agents remember, four days in<time datetime="2026-10-28">Oct 28, 2026</time></a></li>
+          <li><a href="../v0.11.0/">supragnosis v0.11.0<time datetime="2026-10-28">Oct 28, 2026</time></a></li>
+          <li><a href="../v0.10.3/">supragnosis v0.10.3<time datetime="2026-10-24">Oct 24, 2026</time></a></li>
+          <li><a href="../v0.10.2/">supragnosis v0.10.2<time datetime="2026-10-24">Oct 24, 2026</time></a></li>
+          <li><a href="../v0.10.1/">supragnosis v0.10.1<time datetime="2026-10-23">Oct 23, 2026</time></a></li>
+          <li><a href="../v0.10.0/">supragnosis v0.10.0<time datetime="2026-10-23">Oct 23, 2026</time></a></li>
+        </ol>
+        <p><a href="../feed.xml">Follow with RSS</a></p>
+      </aside>
+      <article class="n-article">
+        <p class="n-crumb"><a href="../">News</a></p>
+        <p class="n-meta"><span class="n-kind">Release</span><time datetime="2026-12-15">Dec 15, 2026</time></p>
+        <h1>supragnosis v0.13.0</h1>
+        <p class="n-lede">Upgrade, then restart once; merging entities is the person's act, and fewer suggestions.</p>
+        <div class="n-body">
+<p>Changes since v0.12.0.</p>
+<p><strong>Upgrade the server and the app, then restart once; merging two entities is now the person's act
+in Review, and the merge suggestions offer about a tenth as many pairs.</strong>
+<code>brew upgrade</code>, then <code>supragnosis restart</code>, and update the app. The store format and the sync
+protocol are unchanged, so a 0.12 node and a 0.13 node still sync, and nothing needs a reproject.
+Three refusals are new on the agent surface; an agent that met one is told why and what to do
+instead. They open the next section.</p>
+<h2>Read before upgrading</h2>
+<ul>
+<li><strong>An agent can no longer merge an <code>entity_merge</code> or an <code>entity_split</code>.</strong> On the author's node
+every identity merge had been merged from the agent surface. <code>review</code> now refuses a merge verdict
+on either kind before it writes anything, and says the merge is the person's act on the app's
+Review page. A comment, a reject or a withdrawal is taken as before, the console merges as
+before, and merges already committed stay merged (proposal-workflow.md Section 10).</li>
+<li><strong>A withdrawn proposal takes no merge.</strong> A withdrawal closes a proposal for good, yet a later
+merge verdict still folded it to merged. <code>review</code> now refuses that merge on every surface and
+asks for a new proposal with a different rationale, since the same content is the same withdrawn
+proposal. A rejected proposal still takes a late merge.</li>
+<li><strong><code>observe</code> refuses a <code>derived_from</code> entry that is not a full id.</strong> A 12-character prefix copied
+from a review packet became lineage nothing could trace. An entry must be 64 lowercase hex
+characters, and the refusal names the one that is not. Only the shape is checked: the parent may
+live in another workspace or not have synced yet.</li>
+</ul>
+<h2>Fewer merge suggestions, and the true ones first</h2>
+<p>The merge band kept every pair of names whose embeddings scored 0.85 or more. The default model
+scores short sibling names near 1, so on the author's node the band offered 475 pairs, of which
+about 5 were the same thing, and the name-variant ladder had found all 5 too.</p>
+<ul>
+<li><strong>The band starts at 0.95.</strong> On the same store it keeps 54 pairs; the 3 true pairs it drops are
+all still offered as name variants (resolution-identity.md Section 3).</li>
+<li><strong>Suggestions lists the name variants first,</strong> then the band, and leaves out a band pair that a
+two-member variant row already offers, so a pair both find shows once. The hint over the list
+follows the same order, in English and Korean.</li>
+</ul>
+<h2>One row per type in Filters</h2>
+<p>v0.12.0 stopped treating <code>Component</code> and <code>component</code> as two types, but the viewer's Filters still
+listed each spelling: on the author's node 205 spellings of 157 types. A row now stands for every
+spelling of its type, under the spelling that sorts first. Its count is their sum, its switch and
+Only move them together, and they share one colour. An entity's sheet still shows its type as
+written.</p>
+<h2>Smaller changes</h2>
+<ul>
+<li><strong><code>observe</code> asks what a record is about.</strong> Its description and its <code>entities</code> argument say that
+a record with no entity is found by its words alone and is not on the map; on the author's node
+most recent records carried none.</li>
+<li><strong>The share card and the README</strong> say what the landing says: sync is for one person's agents and
+machines, signed, and several people deciding on one hub is not built.</li>
+<li><strong>Dependencies.</strong> curve25519-dalek 5.1.0, serde_json 1.0.157 and serde 1.0.230 close three
+RustSec advisories and replace yanked versions.</li>
+<li><strong>Docs.</strong> workspace-rename.md specifies renaming a workspace as an online re-key that marks the
+old name. It is approved and not built.</li>
+</ul>
+        </div>
+        <nav class="n-steps" aria-label="Newer and older"><a href="../v0.12.0/"><span>Older</span>supragnosis v0.12.0</a></nav>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-foot wrap">
+    <p class="eyebrow">supra <span>(above)</span> + gnosis <span>(knowing)</span> = meta-knowledge</p>
+    <nav aria-label="Footer">
+      <a href="https://github.com/Ashon/supragnosis">GitHub</a>
+      <a href="../../news/">News</a>
+      <a href="../../principles/">Principles</a>
+      <a href="../../privacy/">Privacy</a>
+      <a href="https://github.com/Ashon/supragnosis/blob/main/CHANGELOG.md">Changelog</a>
+    </nav>
+    <p class="fine">MIT or Apache-2.0. Plain HTML and CSS with a few scripts, no build step. This page lives in <code>site/news/</code>.</p>
+  </footer>
+</body>
+</html>
