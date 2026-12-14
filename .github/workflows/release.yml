@@ -396,3 +396,41 @@ jobs:
           test "$v" = "$VERSION" || {
             echo "server.json version $v does not match the tag" >&2; exit 1; }
           echo "server.json agrees: $got"
+
+  # The MCP Registry entry, from server.json, once the image it names exists: the registry reads the
+  # image's io.modelcontextprotocol.server.name label, so it publishes after the manifest list. It
+  # signs in with this run's GitHub OIDC token, which proves the io.github.Ashon namespace; no secret
+  # is stored and nobody runs `mcp-publisher login github` by hand. A tag only, like every job that
+  # publishes. mcp-publisher is pinned by version and by the sha256 its release lists for the
+  # linux_amd64 archive; move both together.
+  # https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/github-actions.mdx
+  registry:
+    name: publish to the MCP Registry
+    permissions:
+      contents: read
+      id-token: write   # the OIDC token mcp-publisher exchanges for a registry token
+    needs: image-manifest
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-22.04
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.31
+      MCP_PUBLISHER_SHA256: ad97f2a32da996c6844e8c3d2b93973a6b1970cb5353cf902c94f7283877c88f
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: download mcp-publisher
+        run: |
+          set -euo pipefail
+          archive=mcp-publisher_linux_amd64.tar.gz
+          curl --fail --location --silent --show-error --output "${RUNNER_TEMP}/${archive}" \
+            "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/${archive}"
+          echo "${MCP_PUBLISHER_SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum --check --strict
+          tar -xzf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}" mcp-publisher
+
+      - name: log in with this run's OIDC token
+        run: '"${RUNNER_TEMP}/mcp-publisher" login github-oidc'
+
+      - name: publish server.json
+        run: '"${RUNNER_TEMP}/mcp-publisher" publish server.json'
