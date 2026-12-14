@@ -519,6 +519,7 @@ const WORDS = {
   nounDemote: { en: "Claim demotion", ko: "주장 낮춤" },
   nounTypeChange: { en: "Type change", ko: "타입 변경" },
   nounRecall: { en: "Recall", ko: "회수" },
+  nounRename: { en: "Workspace rename", ko: "워크스페이스 이름 바꾸기" },
   evProposed: { en: "{noun} proposed", ko: "{noun} 제안" },
   evAccepted: { en: "{noun} accepted", ko: "{noun} 수락" },
   evRejected: { en: "{noun} rejected", ko: "{noun} 거절" },

@@ -124,6 +124,8 @@ pub struct ProposeRequest {
     ///   one until it has; then its verdict is a human's direct act, which `review` never casts from
     ///   this surface. Open it, comment on it, and tell the person, who can reject it on the Review
     ///   page of the Supragnosis app.
+    /// - `workspace_rename` - the person's Rename of a workspace in the Supragnosis app, which copies
+    ///   its records into the new name first. It is never opened or merged from this surface.
     pub kind: String,
     /// Entity/observation ids the proposal acts on (get them from the Review/curation signals or a search hit).
     /// For entity_merge an entity may also be named by its name in the workspace; it is stored as its id.

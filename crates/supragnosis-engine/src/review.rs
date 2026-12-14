@@ -2,6 +2,17 @@
 
 use super::*;
 
+/// One verdict as [`Engine::review_locked`] casts it.
+pub(crate) struct Verdict {
+    pub decision: String,
+    pub event: ProposalEventKind,
+    pub note: Option<String>,
+    pub on_behalf_of: Option<String>,
+    pub surface: VerdictSurface,
+    /// Cast by the rename act, which stamps a rename's merge (7.1 (f)).
+    pub rename_act: bool,
+}
+
 impl Engine {
     /// Cast a verdict / comment / withdrawal on a proposal (Principle 23). Records the event as an
     /// observation (I1); the fold derives the resulting state. `decision` is merge|reject|comment|withdraw.
@@ -16,7 +27,6 @@ impl Engine {
         on_behalf_of: Option<String>,
         surface: VerdictSurface,
     ) -> Result<String, ObserveError> {
-        let cx = &ReadCtx::default();
         let event = match decision.as_str() {
             d if VERDICT_DECISIONS.contains(&d) => ProposalEventKind::Verdict,
             "comment" => ProposalEventKind::Comment,
@@ -30,14 +40,29 @@ impl Engine {
         if proposal.trim().is_empty() {
             return Err(ObserveError::Invalid("proposal id is required".into()));
         }
+        let _write = self.write_guard.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let verdict = Verdict { decision, event, note, on_behalf_of, surface, rename_act: false };
+        self.review_locked(workspace, proposal, verdict)
+    }
+
+    /// [`Engine::review_proposal`] for a caller that holds the write guard. The rename act casts its
+    /// merge here with `rename_act`, the one path that writes 7.1 (f)'s stamp (docs/workspace-rename.md
+    /// D1, D2).
+    pub(crate) fn review_locked(
+        &self,
+        workspace: Option<String>,
+        proposal: String,
+        verdict: Verdict,
+    ) -> Result<String, ObserveError> {
+        let Verdict { decision, event, note, on_behalf_of, surface, rename_act } = verdict;
+        let cx = &ReadCtx::default();
         let workspace = workspace.unwrap_or_else(|| self.default_workspace.clone());
         // A verdict is filed in its proposal's workspace, the only place it counts (I2): one filed
         // anywhere else would decide nothing and stay in the log for good. So a verdict that names no
         // proposal of this workspace is refused here, with nothing said about any other workspace.
         // A replicated verdict never passes through here, so arrival order is still the fold's to
-        // tolerate. The state the refusals below read is read and written under the write lock, as
-        // propose does, so a withdrawal cannot land between the read and the verdict's write.
-        let _write = self.write_guard.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        // tolerate. The state the refusals below read is read and written under the write lock the
+        // caller holds, as propose does, so a withdrawal cannot land between the read and the write.
         let views = self.fold_proposals(Some(&workspace), cx)?;
         let Some(view) = views.get(&proposal) else {
             return Err(ObserveError::Invalid(format!(
@@ -85,6 +110,24 @@ impl Engine {
                     view.kind
                 )));
             }
+            // A rename's merge is the person's direct act, cast by the Rename act after its copy
+            // (docs/workspace-rename.md D1, I17): any other merge of one is unstamped, and the fold
+            // reads it as a comment.
+            if view.kind == "workspace_rename" && !rename_act {
+                return Err(ObserveError::Invalid(match surface {
+                    VerdictSurface::Agent => {
+                        "a rename is the person's act in the Supragnosis app: \
+                        this surface cannot merge one, and the fold would not count it. A \
+                        `comment` is accepted here"
+                            .into()
+                    }
+                    VerdictSurface::Console => {
+                        "a rename is decided by the Rename act, which copies \
+                        the workspace's records first: do the rename again to finish it"
+                            .into()
+                    }
+                }));
+            }
             // 7.1 (f): the fold would read this merge as a comment, so say why instead of taking it.
             if !has_commit_effect(&view.kind) {
                 return Err(ObserveError::Invalid(format!(
@@ -113,7 +156,11 @@ impl Engine {
         // source_ref of their own, so a client cannot mint the console marker (resolution.md R8).
         let prov =
             self.provenance(&workspace, Some(surface.marker().to_string()), None, on_behalf_of);
-        let payload = serde_json::json!({ "decision": decision, "note": note }).to_string();
+        let mut payload = serde_json::json!({ "decision": decision, "note": note });
+        if rename_act {
+            payload["effect"] = RENAME_EFFECT.into();
+        }
+        let payload = payload.to_string();
         let content = format!("proposal({decision}) {proposal}");
         let assertions = Assertions {
             proposal_events: vec![ProposalEventAssertion { proposal, event, payload }],

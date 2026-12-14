@@ -134,6 +134,17 @@ impl Engine {
             )));
         }
         let _guard = self.write_guard.lock().unwrap_or_else(|e| e.into_inner());
+        self.rekey_locked(from, to, dry_run)
+    }
+
+    /// [`Engine::rekey_workspace`] for a caller that holds the write guard: the rename act runs the
+    /// copy, the reprojection and the marker under one guard (docs/workspace-rename.md D2).
+    pub(crate) fn rekey_locked(
+        &self,
+        from: &str,
+        to: &str,
+        dry_run: bool,
+    ) -> Result<RekeyReport, StoreError> {
         // The gate events stay behind with the rest of the proposal rows, so a merged demotion
         // would stop applying in the target, and a row quarantined at Unverified would evaluate
         // at its claimed tier again. A grant below the claim is carried as the clamp; one above
@@ -448,6 +459,15 @@ impl Engine {
         let ws = workspace.unwrap_or(&self.default_workspace).to_string();
         let prepared = self.vectors_for_reproject(&ws);
         let _write = self.write_guard.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        self.reproject_locked(&ws, &prepared)
+    }
+
+    /// [`Engine::reproject`] for a caller that holds the write guard, with the vectors it computed.
+    pub(crate) fn reproject_locked(
+        &self,
+        ws: &str,
+        prepared: &HashMap<String, Vec<f32>>,
+    ) -> Result<ReprojectReport, StoreError> {
         // K2: what this reproject repays is what the ledger held BEFORE it read the log. An append
         // landing while it runs - only a sync apply or a stamp, which append without the write
         // guard - may be missing from the snapshot it projects, so its entry stays for the next
@@ -456,17 +476,17 @@ impl Engine {
             .store
             .owed_projections()?
             .into_iter()
-            .filter(|(_, w)| *w == ws)
+            .filter(|(_, w)| w == ws)
             .map(|(id, _)| id)
             .collect();
         let cx = &ReadCtx::default();
         // Entities: the same resolution write path the incremental observe uses, over ALL entities
         // (only = None) - so a reproject and an incremental write agree row-for-row (IR3).
-        let entities = self.materialize_entities(&ws, None, cx, &prepared)?;
+        let entities = self.materialize_entities(ws, None, cx, prepared)?;
         // The same fold the incremental write runs, over every edge rather than one observe's.
-        let relations = self.relation_rows(&ws, None, None)?;
+        let relations = self.relation_rows(ws, None, None)?;
         let report = ReprojectReport {
-            observations: self.observations(Some(&ws))?.len(),
+            observations: self.observations(Some(ws))?.len(),
             entities: entities.len(),
             relations: relations.len(),
         };

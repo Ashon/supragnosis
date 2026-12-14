@@ -120,6 +120,28 @@ impl Engine {
         marker: Option<&str>,
         anew: bool,
     ) -> Result<Proposed, ObserveError> {
+        // A rename is opened and decided by one act, the person's Rename in the app, which copies
+        // the records first (docs/workspace-rename.md D1); no surface opens one on its own.
+        if input.kind == "workspace_rename" {
+            return Err(ObserveError::Invalid(
+                "a rename is the person's act in the Supragnosis app: the Rename act opens and \
+                 decides it after copying the records, so no proposal of this kind is opened here"
+                    .into(),
+            ));
+        }
+        // Read and written under the write lock, so two acts cannot both ask again (below).
+        let _write = self.write_guard.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        self.propose_locked(input, marker, anew)
+    }
+
+    /// [`Engine::propose_marked`] for a caller that holds the write guard: the rename act opens its
+    /// proposal under the guard that covers its copy (docs/workspace-rename.md D2).
+    pub(crate) fn propose_locked(
+        &self,
+        input: ProposeInput,
+        marker: Option<&str>,
+        anew: bool,
+    ) -> Result<Proposed, ObserveError> {
         if !PROPOSAL_KINDS.contains(&input.kind.as_str()) {
             return Err(ObserveError::Invalid(format!(
                 "unknown proposal kind '{}'. use one of {PROPOSAL_KINDS:?}",
@@ -310,8 +332,7 @@ impl Engine {
         // opened before. A person's act at the console asks again when that answer no longer holds,
         // with ", again" in its reason, and otherwise writes nothing and says what it found; an
         // agent's identical content is that proposal, absorbed (P3) and said (design-system.md
-        // Section 29.23). Read and written under the write lock, so two acts cannot both ask again.
-        let _write = self.write_guard.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        // Section 29.23). The caller holds the write lock.
         let cx = &ReadCtx::default();
         let views = self.fold_proposals(Some(&workspace), cx)?;
         let mut asked = 0usize;
@@ -370,6 +391,15 @@ impl Engine {
     ) -> Result<bool, StoreError> {
         Ok(match view.state.as_str() {
             "rejected" | "withdrawn" => false,
+            // A merged rename holds until a later decided rename of its workspace, a rename or an
+            // undo, supersedes it (docs/workspace-rename.md D1).
+            "merged" if view.kind == "workspace_rename" => {
+                let decided = self.rename_decisions(cx)?.decided;
+                let at = decided.get(&view.id);
+                !decided.iter().any(|(other, (ws, hlc))| {
+                    ws == workspace && at.is_some_and(|(_, mine)| (hlc, other) > (mine, &view.id))
+                })
+            }
             "merged" if view.kind == "entity_merge" => {
                 !self.reversed_merges(Some(workspace), cx)?.contains(&view.id)
             }

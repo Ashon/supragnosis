@@ -53,7 +53,7 @@ a direct consequence of a principle.
 | I7 | **The base is fixed.** A proposal records the canon frontier (version vector) at the time it opens, and the diff and checks are computed against that base. If the base moves (touched set changes), the proposal becomes stale and cannot be merged without re-checking. | 16, 9 |
 | I8 | **Checks are pure functions.** Check result = f(proposal, base frontier). Given the same input, the same result on any node - always reproducible by re-running. | 16, 19 |
 | I9 | **No self-approval.** The authority principal of a verdict (the principal of the delegation chain) must differ from the authority principal of the proposal. For an agent to approve, on behalf of its delegator, a proposal that same delegator authored is self-approval. The principal comparison is based on **canonical identity** (resolved entity id or signing key), and a verdict between unresolved principals is treated as suspected self-approval and forces human review. **Exception: claim-demotion/recall permit self-approval** - demoting what you yourself introduced is low-risk thanks to Principle 3 (on par with reverting your own commit) and is consistent with the fast-path (Section 9). **However, a recall's verdict cannot be delegated** (I17) - self-approval is a matter of the principal acting directly, and does not hold for a proxied verdict cast by an agent. | 2, 15, 18, 23 |
-| I17 | **A recall verdict is a human's direct act.** A recall's verdict cannot become valid through proxied loading via a delegation chain - it is valid only through a human principal's own signed act (federation.md F20 strength (ii)); an elicitation response qualifies only when it carries that signature, because the channel alone cannot prove who answered (Principle 18). The fold inspects the verdict's provenance and invalidates (demotes to comment) a proxied recall verdict. This blocks the path where a contaminated agent opens a recall via an `on_behalf_of` chain and immediately self-approves it by proxy, mass-withdrawing a derivation tree without human eyes - the clause that keeps Section 9's "recall is always human review" from being vacuous even in the face of delegation. claim-demotion is not subject to this constraint because its blast radius is at the granularity of an assertion bundle (the fast-path is preserved). | 18, 19, 23 |
+| I17 | **A recall verdict is a human's direct act.** A recall's verdict cannot become valid through proxied loading via a delegation chain - it is valid only through a human principal's own signed act (federation.md F20 strength (ii)); an elicitation response qualifies only when it carries that signature, because the channel alone cannot prove who answered (Principle 18). The fold inspects the verdict's provenance and invalidates (demotes to comment) a proxied recall verdict. This blocks the path where a contaminated agent opens a recall via an `on_behalf_of` chain and immediately self-approves it by proxy, mass-withdrawing a derivation tree without human eyes - the clause that keeps Section 9's "recall is always human review" from being vacuous even in the face of delegation. claim-demotion is not subject to this constraint because its blast radius is at the granularity of an assertion bundle (the fast-path is preserved). A workspace rename's merge is the person's direct act in the same way: it counts only when cast at the console by the Rename act, and the agent surface neither opens nor merges one ([workspace-rename.md](workspace-rename.md) D1). The console marker proves the path, not a person - any process of the OS user that reaches the console's socket can cast it, the limit HumanConfirmed has (federation.md F20 strength (i), resolution.md R8). | 18, 19, 23 |
 | I10 | **Loading is not gated.** No part of the proposal procedure blocks or delays observe. | 22 |
 | I11 | **HLC causal propagation.** On the creation/ingest/sync of an observation, the HLC is updated causally. The fold's prefix-based determination (referential integrity, "first valid verdict") depends on this property; without it, multi-node convergence does not hold. | 16 |
 | I12 | **Verdicts are bound to base.** A verdict references the base frontier it reviewed. A verdict inconsistent with the current base is invalidated and demoted to a comment, and revise (re-pinning the base) automatically invalidates prior verdicts that are **not yet finalized (merge/quorum met)** (resetting the quorum count). An approval of a stale diff does not leak into a merge. However, a revise that arrives after a valid merge has already been finalized cannot move the base and is demoted to a comment - finality beats revise (the monotonicity of I16). | 9, 16 |
@@ -96,16 +96,17 @@ An entity added to the core ontology (the meta level of Principle 10).
 | `base` | Canon frontier at the time it opens (version vector) - the reference point of I7 |
 | `proposer` | Provenance including the delegation chain (Principle 2) |
 
-### 3.3 Proposal Kinds (five intents, six kinds)
+### 3.3 Proposal Kinds (six intents, seven kinds)
 
-Per Principle 23, the following five intents are reflected into canon **only through a
-proposal**, as six kinds - merge and split are the two directions of one intent.
+Per Principle 23, the following six intents are reflected into canon **only through a
+proposal**, as seven kinds - merge and split are the two directions of one intent.
 
 1. **claim-promotion** - promotion of the trust tier of an assertion bundle (the most common case)
 2. **claim-demotion** - tier demotion (a de facto revert, including contamination response)
 3. **entity-merge / entity-split** - finalizing/canceling an identity resolution (the "human confirmation" path of Principle 15; the split is [unmerge.md](unmerge.md))
 4. **tbox-change** - adding/revising a type/relation in the canon T-Box (the "explicit promotion" of Principle 11)
 5. **recall** - bulk retraction of the derivation tree from a contamination source (the sanitization of Principle 18)
+6. **workspace-rename** - a "renamed to" marker on a workspace, filed in it with `into` naming the new name, and lifted by the same act with `into` naming itself ([workspace-rename.md](workspace-rename.md) D1). One console act opens and decides it, after copying the workspace's records into the new name; it changes no entity's identity
 
 Each kind shares the same state machine and differs only in its check suite (Section 6).
 
@@ -323,7 +324,15 @@ can cast opposing verdicts without knowing about each other.
   (resolution.md Section 6) - confirming a merged promotion more strongly is not a second
   decision. (b) reads the fixed base (Section 6's monotonicity note);
   (c)-(e) read the log before the verdict, which a concurrent earlier-HLC event can still change,
-  so a verdict's validity is final at causal stability (I16, federation.md 7a).
+  so a verdict's validity is final at causal stability (I16, federation.md 7a). A
+  `workspace_rename`'s merge also reads three conditions at that prefix, beside (c)-(e): every row
+  of the workspace but proposal events has its re-keyed copy in the new name; the workspace holds
+  no open proposal but this one, and no decided `entity_merge` or `entity_split`; and neither it nor
+  the new name carries a marker, and it is no marker's target. Its blocking checks read the payload
+  alone, so no later row turns a decided rename Blocked. An undo, `into` naming the workspace
+  itself, reads none of the three ([workspace-rename.md](workspace-rename.md) D1). The rename is
+  the first kind to carry (f)'s stamp: the Rename act writes `"effect": "workspace_rename"` into its
+  merge, and any other merge of the kind is a comment.
 - The decision rule is a join over the chain pending <= reject <= merge. Since the join is
   associative/commutative/idempotent and merge is the absorbing element (top), the
   conclusion is independent of arrival order (convergence), and among the verdicts it is

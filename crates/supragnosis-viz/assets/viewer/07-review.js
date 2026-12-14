@@ -30,7 +30,7 @@ addEventListener("keydown", e => {
   if (e.key === "[" && (e.metaKey || e.ctrlKey) && reviewOpen()) { e.preventDefault(); location.hash = ""; }
 });
 // A proposal's kind as its title says it, by the kind's id.
-const KINDS = { entity_merge: "nounMerge", entity_split: "nounUnmerge", claim_promotion: "titleConfirm", claim_demotion: "titleDemote", tbox_change: "titleTypeChange", recall: "nounRecall" };
+const KINDS = { entity_merge: "nounMerge", entity_split: "nounUnmerge", claim_promotion: "titleConfirm", claim_demotion: "titleDemote", tbox_change: "titleTypeChange", recall: "nounRecall", workspace_rename: "nounRename" };
 // A kind with no commit effect yet, in the screen's words (Section 29.22): the server marks the
 // proposal no_effect_yet, and it cannot be accepted until its kind has an effect. One and many.
 const NOEFFECT = { tbox_change: ["noEffectType", "noEffectTypes"], recall: ["noEffectRecall", "noEffectRecalls"], other: ["noEffectKind", "noEffectKinds"] };

@@ -359,7 +359,7 @@ const FEDERATION_REGISTRY: &[(u8, &[Clause])] = &[
           )),
     ]),
     (20, &[c(
-        "a recall verdict and a HumanConfirmed promotion require a principal-signed act",
+        "a recall verdict, a rename's merge and a HumanConfirmed promotion require a principal-signed act",
         Evidence::Deferred(
             "surface markers cap a grant today (`verdict_ceiling_by_surface_marker`), which is the              weaker strength (i) story; client-side user-key signatures over the act bytes are M4              Phase 5 work and nothing pins strength (ii) yet",
         ),
@@ -4370,6 +4370,8 @@ const REGISTRY: &[(u8, &str, &[Clause])] = &[
             "p23_a_blocked_merge_verdict_does_not_reach_canon",
             "p23_a_well_formed_merge_passes_its_checks_and_commits",
             "i8_blocking_check_conclusion_is_arrival_order_independent",
+            // A rename's checks read the payload, and its conditions the prefix before its verdict.
+            "p23_a_decided_rename_stays_merged_when_rows_land_in_the_old_name_later",
         ])),
         // The state fold and the effect folds must give ONE answer to "did this merge commit":
         // a blocked gate merge that still granted tiers to its present targets was exactly the
@@ -4382,6 +4384,8 @@ const REGISTRY: &[(u8, &str, &[Clause])] = &[
             // Same demand on the re-key surface: a proposal event carried into a workspace whose
             // targets cannot exist there would be permanently blocked - so it is not carried.
             "p23_a_rekey_does_not_carry_proposal_events_into_the_new_workspace",
+            // The rename act refuses what the fold would not decide, and its config courtesies.
+            "p23_a_rename_refuses_the_default_differently_shared_names_open_proposals_and_chains",
         ])),
         c("a reviewer is shown the informative checks - blast radius and the payload's trust profile",
           Evidence::Deferred(
@@ -4392,7 +4396,11 @@ const REGISTRY: &[(u8, &str, &[Clause])] = &[
              NOT monotone in the growing log, so it cannot ship before the fixed base of I7",
         )),
         c("a merged verdict has the commit effect its kind promises",
-          Evidence::Scenario(&["p23_demotion_overrides_below_base"])),
+          Evidence::Scenario(&[
+            "p23_demotion_overrides_below_base",
+            // A rename copies, reprojects, then marks; an undo lifts the marker.
+            "p23_a_rename_copies_then_marks_and_an_undo_lifts_the_marker",
+        ])),
         c("every proposal kind the surface accepts has a commit effect",
           Evidence::Deferred(
             "M4 Phase 5 / M5 - tbox_change and recall have no effect, which is assigned rather than \
@@ -4423,10 +4431,12 @@ const REGISTRY: &[(u8, &str, &[Clause])] = &[
         // it arrived by, and the agent surface refuses to cast one. The principal-signed act that
         // replaces marker trust under multi-principal federation stays F20's owed clause.
         c("a recall verdict is not delegable: a recall merge cast anywhere but the human console \
-           decides nothing, and the agent surface refuses to cast one",
+           decides nothing, and the agent surface refuses to cast one; a rename's merge counts only \
+           when the console's Rename act stamps it, and an agent neither opens nor merges one",
           Evidence::Scenario(&[
             "i17_the_agent_surface_refuses_a_recall_merge_and_the_log_is_unchanged",
             "i17_a_recall_merge_without_the_console_marker_never_folds_to_merged",
+            "p23_a_rename_is_the_persons_act_and_an_unstamped_merge_decides_nothing",
           ])),
         // Three of P23's bullets had no clause of their own (2026-10 closure review).
         c("a T-Box change passes the gate - a tbox_change merge defines the type - and direct \

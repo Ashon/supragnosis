@@ -158,6 +158,9 @@
 > 0.11.0. Where 5, 17 and 24 cite remote-server.md and remote-viewer.md they cite the design as it
 > was built; the rules hold for any remote surface, and the one that remains is federated retrieval
 > over sync. 24's bind example loses its principal with the code that admits one.
+> Revision: 2026-12-15 (workspace-rename.md D1) - *tightens* 23: renaming a workspace is a sixth
+> intent, the seventh kind `workspace_rename`. Its merge is the person's direct act, as a recall's,
+> and the console's marker proves the path, not a person.
 
 ---
 
@@ -772,10 +775,10 @@ Concrete design in [proposal-workflow.md](proposal-workflow.md).
 
 ### Principle 23. Gate to Canon (Gate to Canon)
 
-**Ingest is free, and promotion to the canon happens only through a proposal.** The five intents that
+**Ingest is free, and promotion to the canon happens only through a proposal.** The six intents that
 affect the canon - tier promotion, tier demotion, entity identity (merge and split, the two directions
-of one intent), T-Box change, recall - go only through the proposal workflow; they are the six
-proposal kinds. And **a proposal is itself knowledge**: the creation/review/verdict of a
+of one intent), T-Box change, recall, renaming a workspace - go only through the proposal workflow;
+they are the seven proposal kinds. And **a proposal is itself knowledge**: the creation/review/verdict of a
 proposal are all observation events, and are governed by this principle just the same.
 
 - **Rationale**: The pattern that code collaboration validated with the PR - placing a reviewable gate

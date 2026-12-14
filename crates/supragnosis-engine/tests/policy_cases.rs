@@ -1345,6 +1345,259 @@ fn i17_a_recall_merge_without_the_console_marker_never_folds_to_merged() {
     assert_eq!(view.verdicts, 0);
 }
 
+// --- workspace rename (docs/workspace-rename.md) ------------------------------------------------
+
+/// Writes `content` naming `names` into workspace `ws`.
+fn observe_in(engine: &Engine, ws: &str, content: &str, names: &[&str]) -> String {
+    engine
+        .observe(ObserveInput {
+            content: content.into(),
+            workspace: Some(ws.into()),
+            source_ref: None,
+            confidence: None,
+            on_behalf_of: None,
+            derived_from: vec![],
+            entities: names
+                .iter()
+                .map(|n| EntityInput { name: (*n).into(), kind: None, description: None })
+                .collect(),
+            relations: vec![],
+        })
+        .expect("observe")
+        .observation_id
+}
+
+/// Every row the store holds, in every workspace: a refused act adds none.
+fn every_row(store: &InMemoryStore) -> usize {
+    store.all_observations(None).expect("rows").len()
+}
+
+/// Appends a proposal event to `ws` as another writer would, bypassing the engine's surfaces.
+fn plant(
+    store: &InMemoryStore,
+    ws: &str,
+    content: &str,
+    source_ref: Option<&str>,
+    event: ProposalEventKind,
+    proposal: &str,
+    payload: &str,
+) -> String {
+    let obs = Observation::with_assertions(
+        content.into(),
+        Provenance {
+            host: "host-b".into(),
+            on_behalf_of: None,
+            workspace: ws.into(),
+            source_ref: source_ref.map(String::from),
+            observed_at: 9_000,
+            confidence: None,
+            trust_tier: TrustTier::default(),
+            sync: None,
+        },
+        Assertions {
+            proposal_events: vec![ProposalEventAssertion {
+                proposal: proposal.into(),
+                event,
+                payload: payload.into(),
+            }],
+            ..Default::default()
+        },
+    );
+    let id = obs.id.clone();
+    store.add_observation(obs).expect("plant");
+    id
+}
+
+/// GIVEN two records in workspace "old", WHEN the person renames it to "new", THEN the records are
+/// copied into "new", the old rows stay, and "old" reads as renamed; an undo lifts the marker and
+/// the copies stay; renaming again opens a new proposal, copies nothing, and marks "old" again.
+#[test]
+fn p23_a_rename_copies_then_marks_and_an_undo_lifts_the_marker() {
+    let (store, engine) = engine();
+    observe_in(&engine, "old", "the ledger is a table", &["Ledger"]);
+    observe_in(&engine, "old", "the export runs nightly", &["Nightly export"]);
+    let old_rows = store.all_observations(Some("old")).expect("old").len();
+
+    let renamed = engine.rename_workspace("old", "new", &[]).expect("rename");
+    assert_eq!((renamed.rekey.moved, renamed.state.as_str()), (2, "merged"));
+    assert_eq!(engine.renamed_to("old").expect("marker").as_deref(), Some("new"));
+    let names: BTreeSet<String> = store
+        .all_entities(Some("new"))
+        .expect("entities")
+        .into_iter()
+        .map(|e| e.canonical_name)
+        .collect();
+    assert!(
+        names.contains("Ledger") && names.contains("Nightly export"),
+        "reprojected: {names:?}"
+    );
+    // P3: the old rows stay, beside the rename proposal and its verdict.
+    assert_eq!(store.all_observations(Some("old")).expect("old").len(), old_rows + 2);
+
+    let undone = engine.rename_workspace("old", "old", &[]).expect("undo");
+    assert_eq!((undone.rekey.moved, undone.state.as_str()), (0, "merged"));
+    assert_eq!(engine.renamed_to("old").expect("marker"), None, "the undo lifts the marker");
+    assert_eq!(store.all_observations(Some("new")).expect("new").len(), 2, "the copies stay");
+
+    let again = engine.rename_workspace("old", "new", &[]).expect("rename again");
+    assert_ne!(again.proposal, renamed.proposal, "asked again after an undo, a new proposal");
+    assert_eq!((again.rekey.moved, again.rekey.already), (0, 2));
+    assert_eq!(again.state, "merged");
+    assert_eq!(engine.renamed_to("old").expect("marker").as_deref(), Some("new"));
+    // The first rename, superseded by the undo, still reads merged (I16).
+    let first = engine.get_proposal(None, &renamed.proposal).expect("get").expect("p");
+    assert_eq!(first.state, "merged");
+}
+
+/// GIVEN a decided rename, WHEN a record lands in the old name later and a proposal opens there,
+/// THEN the rename still reads merged and its marker stays: its conditions read the log before its
+/// verdict, and a later row cannot turn Merged into Blocked (I16).
+#[test]
+fn p23_a_decided_rename_stays_merged_when_rows_land_in_the_old_name_later() {
+    let (_store, engine) = engine();
+    observe_in(&engine, "old", "Postgres and PostgreSQL", &["Postgres", "PostgreSQL"]);
+    let renamed = engine.rename_workspace("old", "new", &[]).expect("rename");
+    assert_eq!(renamed.state, "merged");
+
+    observe_in(&engine, "old", "a record written after the rename", &["Late"]);
+    let merge = engine
+        .propose(ProposeInput {
+            workspace: Some("old".into()),
+            kind: "entity_merge".into(),
+            targets: vec![Entity::make_id("old", "postgres"), Entity::make_id("old", "postgresql")],
+            into: Some(Entity::make_id("old", "postgres")),
+            tier: None,
+            rationale: Some("one database".into()),
+            affected_types: vec![],
+            source_ref: None,
+            on_behalf_of: None,
+        })
+        .expect("an open proposal in the old name");
+    let state = |id: &str| engine.get_proposal(None, id).expect("get").expect("p").state;
+    assert_eq!(state(&merge), "open");
+    assert_eq!(state(&renamed.proposal), "merged", "a later row and proposal flip nothing");
+    assert_eq!(engine.renamed_to("old").expect("marker").as_deref(), Some("new"));
+}
+
+/// GIVEN an open rename, WHEN the agent surface opens one or merges one, THEN it is refused and
+/// nothing is written; the console's generic review refuses too, and a console merge without the
+/// rename act's stamp (as an older build casts it) is a comment.
+#[test]
+fn p23_a_rename_is_the_persons_act_and_an_unstamped_merge_decides_nothing() {
+    let (store, engine) = engine();
+    observe_in(&engine, "old", "the ledger is a table", &["Ledger"]);
+    let rows = every_row(&store);
+    let refused = engine
+        .propose(ProposeInput {
+            workspace: Some("old".into()),
+            kind: "workspace_rename".into(),
+            targets: vec!["old".into()],
+            into: Some("new".into()),
+            tier: None,
+            rationale: None,
+            affected_types: vec![],
+            source_ref: None,
+            on_behalf_of: Some("agent".into()),
+        })
+        .expect_err("an agent does not open a rename");
+    assert!(refused.to_string().contains("Supragnosis app"), "{refused}");
+    assert_eq!(every_row(&store), rows);
+
+    // An open rename another writer filed, and an older build's console merge on it, unstamped.
+    let payload = r#"{"kind":"workspace_rename","targets":["old"],"into":"new","rationale":"x"}"#;
+    let open = plant(
+        &store,
+        "old",
+        "proposal(open) rename",
+        None,
+        ProposalEventKind::Opened,
+        "",
+        payload,
+    );
+    plant(
+        &store,
+        "old",
+        "proposal(merge) unstamped",
+        Some(VERDICT_SURFACE_CONSOLE),
+        ProposalEventKind::Verdict,
+        &open,
+        r#"{"decision":"merge"}"#,
+    );
+    let rows = every_row(&store);
+    let review = |surface| {
+        engine.review_proposal(
+            Some("old".into()),
+            open.clone(),
+            "merge".into(),
+            None,
+            None,
+            surface,
+        )
+    };
+    let agent = review(VerdictSurface::Agent).expect_err("the agent surface does not merge one");
+    assert!(agent.to_string().contains("Supragnosis app"), "{agent}");
+    let console = review(VerdictSurface::Console).expect_err("only the Rename act merges one");
+    assert!(console.to_string().contains("Rename act"), "{console}");
+    assert_eq!(every_row(&store), rows, "a refusal writes nothing");
+    let view = engine.get_proposal(None, &open).expect("get").expect("p");
+    assert_eq!(
+        (view.state.as_str(), view.verdicts),
+        ("open", 0),
+        "the unstamped merge is a comment"
+    );
+    assert_eq!(engine.renamed_to("old").expect("marker"), None);
+}
+
+/// GIVEN the act's preconditions (D5), WHEN a rename names the node default, names differently
+/// shared workspaces, renames a name with an open proposal, or would form a chain, THEN it is
+/// refused with the reason, and nothing is written.
+#[test]
+fn p23_a_rename_refuses_the_default_differently_shared_names_open_proposals_and_chains() {
+    let (store, engine) = engine();
+    observe_in(&engine, "old", "Postgres and PostgreSQL", &["Postgres", "PostgreSQL"]);
+    observe_in(&engine, "third", "a third project", &["Third"]);
+    let refuses = |from: &str, to: &str, shared: &[String], why: &str| {
+        let rows = every_row(&store);
+        let refused = engine.rename_workspace(from, to, shared).expect_err(why);
+        assert!(refused.to_string().contains(why), "{from} -> {to}: {refused}");
+        assert_eq!(every_row(&store), rows, "{from} -> {to} wrote nothing");
+    };
+    refuses(WS, "new", &[], "default workspace");
+    refuses("old", WS, &[], "default workspace");
+    refuses("old", "new", &["old".to_string()], "shared differently");
+    refuses("old", "old", &[], "nothing to undo");
+
+    let merge = engine
+        .propose(ProposeInput {
+            workspace: Some("old".into()),
+            kind: "entity_merge".into(),
+            targets: vec![Entity::make_id("old", "postgres"), Entity::make_id("old", "postgresql")],
+            into: Some(Entity::make_id("old", "postgres")),
+            tier: None,
+            rationale: Some("one database".into()),
+            affected_types: vec![],
+            source_ref: None,
+            on_behalf_of: None,
+        })
+        .expect("propose");
+    refuses("old", "new", &[], &format!("open entity_merge {merge}"));
+    engine
+        .review_proposal(
+            Some("old".into()),
+            merge.clone(),
+            "withdraw".into(),
+            None,
+            None,
+            VerdictSurface::Console,
+        )
+        .expect("withdraw");
+
+    engine.rename_workspace("old", "new", &[]).expect("rename once nothing waits");
+    refuses("old", "other", &[], "already renamed to new");
+    refuses("new", "other", &[], "old was renamed to new");
+    refuses("third", "old", &[], "nothing is renamed into it");
+}
+
 /// A merge verdict as sync delivers it: an observation carrying the event, which never passes
 /// through `review_proposal` and its refusal.
 fn plant_merge_verdict(store: &InMemoryStore, proposal: &str) {
