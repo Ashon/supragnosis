@@ -451,8 +451,9 @@ impl SyncNode {
     /// The HLC of an attestation authored at `observed_at` (sync-correctness.md Section 3): the time
     /// it was observed, not the time it is exported. `counter` separates this node's stamps that
     /// share a wall within one pass. Before stamping, the row ordered by `Hlc::legacy(observed_at)`,
-    /// so stamping reorders nothing on the node that stamps. Nothing received is consulted: an
-    /// edit made after a peer's stamp orders after it only as far as the two wall clocks agree.
+    /// so stamping reorders nothing on the node that stamps, except that a tie of milliseconds is
+    /// broken by id. Nothing received is consulted: an edit made after a peer's stamp orders after
+    /// it only as far as the two wall clocks agree.
     fn authored_hlc(&self, observed_at: u64, prev: Option<&Hlc>) -> Hlc {
         let counter = match prev {
             // Saturating: the wall is the authoring time and cannot carry, and four billion stamps
