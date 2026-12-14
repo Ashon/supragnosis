@@ -59,7 +59,7 @@ impl Engine {
     ) -> Result<BTreeMap<String, ProposalView>, StoreError> {
         let obss = self.log(workspace, cx)?;
         if workspace.is_some() {
-            return self.fold_workspace(&obss.iter().collect::<Vec<_>>(), cx);
+            return self.fold_workspace(&obss.iter().collect::<Vec<_>>(), cx, None);
         }
         // All is a view, not a place (design-system.md Section 29.15): it is the union of each
         // workspace's fold, never a fold across them. A verdict therefore counts only where its
@@ -72,19 +72,22 @@ impl Engine {
         }
         let mut views = BTreeMap::new();
         for group in by_ws.values() {
-            views.extend(self.fold_workspace(group, cx)?);
+            views.extend(self.fold_workspace(group, cx, None)?);
         }
         Ok(views)
     }
 
-    /// The proposal fold over one workspace's log.
-    fn fold_workspace(
+    /// The proposal fold over one workspace's log. `renames` gives the decided renames when the
+    /// caller has them, as the rename fold does for a prefix; otherwise they are read when needed.
+    pub(crate) fn fold_workspace(
         &self,
         obss: &[&Observation],
         cx: &ReadCtx,
+        renames: Option<&HashMap<String, (String, Hlc)>>,
     ) -> Result<BTreeMap<String, ProposalView>, StoreError> {
         let mut views: BTreeMap<String, ProposalView> = BTreeMap::new();
         let mut tally: HashMap<String, ProposalTally> = HashMap::new();
+        let mut rename_merges: HashSet<String> = HashSet::new();
         // Pass 1: opened events define the proposals (id = the opening observation id).
         for obs in obss {
             // Attribution follows the authoring attestation (P2) - a max over observed_at moves
@@ -171,6 +174,16 @@ impl Engine {
                             continue;
                         }
                         let t = tally.entry(ev.proposal.clone()).or_default();
+                        // A rename's merge counts only stamped and cast at the console (7.1 (f),
+                        // I17), and is decided by the rename fold, which reads its conditions at the
+                        // log prefix before it (docs/workspace-rename.md D1).
+                        if decision == Some("merge") && kind == Some("workspace_rename") {
+                            if rename_merge_cast(obs, &ev.payload) {
+                                t.verdicts += 1;
+                                rename_merges.insert(ev.proposal.clone());
+                            }
+                            continue;
+                        }
                         t.verdicts += 1;
                         match decision {
                             Some("merge") => t.merge = true,
@@ -182,6 +195,27 @@ impl Engine {
                         tally.entry(ev.proposal.clone()).or_default().withdraw = true;
                     }
                     _ => {}
+                }
+            }
+        }
+        if !rename_merges.is_empty() {
+            let read;
+            let decided = match renames {
+                Some(d) => d,
+                None => {
+                    read = self.rename_decisions(cx)?.decided;
+                    &read
+                }
+            };
+            for id in rename_merges {
+                // A payload that fails is Blocked, as any merge whose blocking check fails is.
+                let fails = views.get(&id).is_some_and(|v| {
+                    rename_payload_checks(&v.workspace, &v.targets, v.into.as_deref())
+                        .iter()
+                        .any(|c| !c.1)
+                });
+                if decided.contains_key(&id) || fails {
+                    tally.entry(id).or_default().merge = true;
                 }
             }
         }

@@ -236,6 +236,16 @@ impl Engine {
         if view.kind == "entity_split" {
             return self.split_diff(workspace, view, cx);
         }
+        if view.kind == "workspace_rename" {
+            return Ok(BeliefDiff {
+                computable: false,
+                note: Some("a rename changes no belief: it copies the workspace's records into the new name, and the Rename act shows what it copies before it is cast (docs/workspace-rename.md D2)".into()),
+                tier_changes: Vec::new(),
+                overturned: Vec::new(),
+                rewired: Vec::new(),
+                reach: Vec::new(),
+            });
+        }
         // A type change or a recall - or a kind this build does not know, which only a foreign log holds.
         if !GATE_KINDS.contains(&view.kind.as_str()) {
             return Ok(BeliefDiff {

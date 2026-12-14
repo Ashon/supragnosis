@@ -32,6 +32,7 @@ mod proposal_types;
 mod proposals;
 mod propose;
 mod read;
+mod rename;
 mod review;
 mod search;
 mod types;
@@ -44,6 +45,7 @@ use observe::*;
 use projection::*;
 pub use proposal_types::*;
 use proposals::*;
+use rename::*;
 use search::*;
 pub use types::*;
 

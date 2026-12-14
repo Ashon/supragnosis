@@ -252,6 +252,15 @@ pub struct RekeyReport {
     pub promotions_left_behind: usize,
 }
 
+/// What [`Engine::rename_workspace`] did: the re-key's counts (zero for an undo), the rename
+/// proposal, and its state after the act, which reads `merged` once the marker is in effect.
+#[derive(Serialize, Debug)]
+pub struct RenameReport {
+    pub rekey: RekeyReport,
+    pub proposal: String,
+    pub state: String,
+}
+
 /// What [`Engine::migrate_legacy_ids`] re-created, skipped, and why.
 #[derive(Serialize, Debug, Default)]
 pub struct MigrateReport {

@@ -270,6 +270,15 @@ impl Engine {
                     },
                 );
             }
+            "workspace_rename" => {
+                // The payload alone, so a decided rename never turns Blocked (I16); what it reads
+                // in the log is read at the prefix before its verdict (docs/workspace-rename.md D1).
+                let [a, b] =
+                    rename_payload_checks(&view.workspace, &view.targets, view.into.as_deref());
+                for (name, passed, detail) in [a, b] {
+                    check(name, passed, detail);
+                }
+            }
             "tbox_change" => {
                 // The one structural T-Box check available before a subtype hierarchy exists: a name
                 // defined on both vocabularies. Principle 9 - a structural contradiction is a bug, so

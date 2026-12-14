@@ -63,7 +63,7 @@ function tierDot(t) { return html`<span class="tsw tmark t-${String(t)}" title="
 // arrived - says "Something changed" and keeps the stored text in its card.
 const HASH_ID = /^[0-9a-f]{16,}$/;   // a content address, as observation and entity ids are
 // A proposal's noun by its kind, and what happened to it by its event and a verdict's decision.
-const NOUNS = { entity_merge: "nounMerge", entity_split: "nounUnmerge", claim_promotion: "nounConfirm", claim_demotion: "nounDemote", tbox_change: "nounTypeChange", recall: "nounRecall" };
+const NOUNS = { entity_merge: "nounMerge", entity_split: "nounUnmerge", claim_promotion: "nounConfirm", claim_demotion: "nounDemote", tbox_change: "nounTypeChange", recall: "nounRecall", workspace_rename: "nounRename" };
 const HAPPENED = { opened: "evProposed", verdict_merge: "evAccepted", verdict_reject: "evRejected", withdrawn: "evWithdrawn", comment: "evDiscussed" };
 function nounOf(p) { return Object.hasOwn(NOUNS, p.kind) ? word(NOUNS[p.kind]) : null; }
 // A proposal's state as the Log says it, after its noun: "Merge - accepted".

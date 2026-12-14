@@ -287,16 +287,22 @@ pub struct CurationStats {
     pub type_axis_collisions: usize,
 }
 
-/// The six canon-affecting proposal kinds (Principle 23 / proposal-workflow.md 3.3): five intents,
+/// The seven canon-affecting proposal kinds (Principle 23 / proposal-workflow.md 3.3): six intents,
 /// with entity identity's two directions as two kinds.
-pub const PROPOSAL_KINDS: [&str; 6] = [
+pub const PROPOSAL_KINDS: [&str; 7] = [
     "entity_merge",
     "entity_split",
     "claim_promotion",
     "claim_demotion",
     "tbox_change",
     "recall",
+    "workspace_rename",
 ];
+
+/// The stamp of 7.1 (f) a rename's merge carries in its verdict's payload, as `"effect"`: written by
+/// the rename act only, so a merge cast before this build, or by any other path, is a comment
+/// (docs/workspace-rename.md D1).
+pub const RENAME_EFFECT: &str = "workspace_rename";
 
 /// The decisions a verdict carries: what `review_proposal` casts as a verdict rather than a comment
 /// or a withdrawal.
