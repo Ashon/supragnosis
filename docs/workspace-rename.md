@@ -234,7 +234,8 @@ Two writes keep their workspace:
   valid a -> b and b -> c, a concurrency only sync can produce, a read follows one marker and never
   a second. Chains are owed (Section 5).
 - **Undo** says plainly, before it is cast, that the records written under a's name since the
-  rename stay in b, and that nothing records that their writers named a.
+  rename stay in b, and that nothing records that their writers named a; and that after an undo, a
+  can be written to and renamed again, but no other name can be copied or renamed into it.
 
 ### D6. The hook and the per-repository pin: a how-to, no code
 
@@ -277,7 +278,8 @@ name a decided rename renamed as its target (D5).
 
 **The viewer**, beside the workspace chips with one workspace chosen: **Rename...** opens a dialog
 with the new name (an existing workspace or a new one), D2's preview, and Rename. Afterwards b's
-line reads "also a, renamed 2026-12-13" with **Undo rename**, whose confirmation says what D5 says.
+line reads "also a, renamed 2026-12-13" with **Undo rename**, whose confirmation says what D5 says, including that no other name can be
+copied or renamed into a afterwards.
 a is no longer a chip of its own. Settings gains nothing.
 
 **MCP**, with no new tool: reads and writes naming a answer as D3 and D4 say;
@@ -340,6 +342,10 @@ Checked against docs/principles.md and the proposal invariants.
 - **A copy is any row that cites its source.** The copy condition counts a row in b whose
   `derived_from` names an a row, so an agent's row that only cites it counts. It is harmless while
   the act re-keys everything first. Revisit when a rename reads valid with a row uncopied.
+- **Folding another name into one whose rename was undone.** After an undo, a can be written to and
+  renamed again, but no other name can be copied or renamed into it (D5), since its decided rename
+  still reads the rows before its verdict. Revisit when a person needs to fold another name into one
+  whose rename was undone.
 
 ## 6. Steps
 
