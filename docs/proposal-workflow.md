@@ -332,8 +332,9 @@ can cast opposing verdicts without knowing about each other.
   the new name carries a marker, and it is no marker's target. Its blocking checks read the payload
   alone, so no later row turns a decided rename Blocked. An undo, `into` naming the workspace
   itself, reads none of the three ([workspace-rename.md](workspace-rename.md) D1). On one node the
-  rename stays final because no local path adds an earlier-HLC row to a renamed name: the re-key
-  and the migration refuse one (D5). The rename is
+  rename stays final because no local path adds an earlier-HLC row to a name a decided rename
+  renamed, while its marker stands or after an undo: the re-key, the migration and the act refuse
+  one (D5). The rename is
   the first kind to carry (f)'s stamp: the Rename act writes `"effect": "workspace_rename"` into its
   merge, and any other merge of the kind is a comment.
 - The decision rule is a join over the chain pending <= reject <= merge. Since the join is

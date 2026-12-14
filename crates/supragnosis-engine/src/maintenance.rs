@@ -138,16 +138,21 @@ impl Engine {
         self.rekey_locked(from, to, dry_run)
     }
 
-    /// Refuses an act that would add rows to a renamed name: a re-key or a migration carries its
-    /// source's attestations, so its rows order before the rename's verdict, inside the prefix its
-    /// conditions read, and a decided rename would turn back (docs/workspace-rename.md D1, D5; I16).
+    /// Refuses an act that would add rows to a name a decided rename renamed, marked or undone: a
+    /// re-key or a migration carries its source's attestations, so its rows order before the
+    /// rename's verdict, inside the prefix its conditions read, and the decided rename would turn
+    /// back (docs/workspace-rename.md D1, D5; I16).
     pub(crate) fn refuse_marked(&self, workspace: &str, act: &str) -> Result<(), StoreError> {
-        match self.rename_decisions(&ReadCtx::default())?.markers.remove(workspace) {
-            Some((to, _)) => Err(StoreError::Backend(format!(
-                "{workspace} was renamed to {to}, and nothing is {act} a renamed name - name {to} \
-                 instead"
+        let renames = self.rename_decisions(&ReadCtx::default())?;
+        match (renames.copy_refusal(workspace), renames.markers.get(workspace)) {
+            (Some(why), Some((to, _))) => Err(StoreError::Backend(format!(
+                "{why}, and nothing is {act} a renamed name - name {to} instead"
             ))),
-            None => Ok(()),
+            (Some(why), None) => Err(StoreError::Backend(format!(
+                "{why}, and nothing is {act} a name a decided rename renamed: its rows would \
+                 order before that rename's verdict and turn it back"
+            ))),
+            (None, _) => Ok(()),
         }
     }
 

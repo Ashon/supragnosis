@@ -1515,6 +1515,43 @@ fn p23_nothing_is_copied_into_a_renamed_name_so_a_decided_rename_stays_merged() 
     holds();
 }
 
+/// GIVEN "old" renamed to "new" and the rename undone, and older records in "side" and "third",
+/// WHEN "side" is re-keyed into "old", a migration runs in "old", or "third" is renamed to "old",
+/// THEN each is refused and writes nothing, and the decided rename stays merged: its conditions
+/// read the rows of "old" before its verdict for good, and copies would order there (I16). A new
+/// rename of "old" is still allowed, and writing to "old" is.
+#[test]
+fn p23_nothing_is_copied_into_a_name_whose_rename_was_undone() {
+    let (store, engine) = engine();
+    let pause = || std::thread::sleep(std::time::Duration::from_millis(3));
+    observe_in(&engine, "side", "a row older than the rename", &["Side"]);
+    observe_in(&engine, "third", "a row of third, older than the rename", &["Third"]);
+    pause();
+    observe_in(&engine, "old", "a row in old", &["Old"]);
+    pause();
+    let renamed = engine.rename_workspace("old", "new", &[]).expect("rename");
+    pause();
+    engine.rename_workspace("old", "old", &[]).expect("undo");
+    assert_eq!(engine.renamed_to("old").expect("marker"), None);
+    let holds = || {
+        let state = engine.get_proposal(None, &renamed.proposal).expect("get").expect("p").state;
+        assert_eq!(state, "merged", "the decided rename stays decided");
+    };
+    pause();
+    let rows = every_row(&store);
+    let refused = engine.rekey_workspace("side", "old", false).expect_err("no copy into old");
+    assert!(refused.to_string().contains("stays decided after its undo"), "{refused}");
+    engine.migrate_legacy_ids("old").expect_err("no migration in old");
+    let refused = engine.rename_workspace("third", "old", &[]).expect_err("nothing into old");
+    assert!(refused.to_string().contains("nothing is renamed into it"), "{refused}");
+    assert_eq!(every_row(&store), rows, "a refusal writes nothing");
+    holds();
+    observe_in(&engine, "old", "a row written after the undo", &["Later"]);
+    pause();
+    engine.rename_workspace("old", "newer", &[]).expect("old is renamed again");
+    holds();
+}
+
 /// GIVEN an open rename, WHEN the agent surface opens one or merges one, THEN it is refused and
 /// nothing is written; the console's generic review refuses too, and a console merge without the
 /// rename act's stamp (as an older build casts it) is a comment.
