@@ -129,3 +129,5 @@ The version lives in **three** places, and the `release:` commit moves all of th
 They ship as one number - `supragnosis-vX.Y.Z-*.tar.gz`, `Supragnosis-vX.Y.Z-macos-arm64.app.zip`
 and `ghcr.io/ashon/supragnosis:X.Y.Z`. The release workflow fails if `server.json` and the image tag
 disagree, so a missed bump is a red build rather than a registry entry pointing at nothing.
+After the image, the `registry` job in `release.yml` publishes `server.json` to the MCP Registry,
+signing in with the run's GitHub OIDC token, so no `mcp-publisher login` is run by hand.
