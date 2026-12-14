@@ -11,6 +11,24 @@ pub(crate) struct Renames {
     pub decided: HashMap<String, (String, Hlc)>,
     /// The marker in effect on a workspace: the new name, and the rename that set it.
     pub markers: BTreeMap<String, (String, String)>,
+    /// Each workspace a decided rename (not an undo) renamed, and the latest such rename: its
+    /// conditions read the rows of the workspace before its verdict for good, an undo or not.
+    pub sources: BTreeMap<String, String>,
+}
+
+impl Renames {
+    /// Why no row may be copied into `workspace` (D5): a re-key or a migration carries its source's
+    /// attestations, so its rows order before a decided rename's verdict, inside the prefix that
+    /// rename's conditions read, and it would turn back (I16). That holds while the marker stands
+    /// and after an undo lifts it, so a name any decided rename renamed takes no copy.
+    pub(crate) fn copy_refusal(&self, workspace: &str) -> Option<String> {
+        if let Some((to, _)) = self.markers.get(workspace) {
+            return Some(format!("{workspace} was renamed to {to}"));
+        }
+        self.sources.get(workspace).map(|id| {
+            format!("{workspace} was renamed by {id}, and that rename stays decided after its undo")
+        })
+    }
 }
 
 /// A rename's blocking checks: the payload alone, so they never change (I13, I16). `into` equal to
@@ -139,6 +157,7 @@ impl Engine {
                 out.markers.remove(*ws);
             } else {
                 out.markers.insert(ws.to_string(), (into.clone(), id.to_string()));
+                out.sources.insert(ws.to_string(), id.to_string());
             }
         }
         Ok(out)
@@ -221,6 +240,11 @@ impl Engine {
             let rows = self.log(Some(from), cx)?;
             let rows: Vec<&Observation> = rows.iter().collect();
             let mut failures = marker_failures(from, to, &renames.markers);
+            if !renames.markers.contains_key(to) {
+                if let Some(why) = renames.copy_refusal(to) {
+                    failures.push(format!("{why}, so nothing is renamed into it"));
+                }
+            }
             failures.extend(self.rename_proposal_failures(&rows, from, to, "", &renames, cx)?);
             if !failures.is_empty() {
                 return refuse(format!("{from} cannot be renamed: {}", failures.join("; ")));
@@ -286,7 +310,18 @@ impl Engine {
                 surface: VerdictSurface::Console,
                 rename_act: true,
             };
-            self.review_locked(Some(from.into()), opened.id.clone(), verdict)?;
+            let cast = self.review_locked(Some(from.into()), opened.id.clone(), verdict)?;
+            // No local row shares the verdict's millisecond either: a row written right after the
+            // guard drops orders after the verdict, and a sync backfill, which breaks a tie of
+            // milliseconds by id, cannot move one before it.
+            let at = self.store.get_observation(&cast)?.map(|o| ordering_hlc(&o).wall).unwrap_or(0);
+            // Bounded like the wait before the cast: a clock that does not move is not waited on.
+            for _ in 0..1000 {
+                if self.clock.now_millis() > at {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
         }
         let views = self.fold_proposals(Some(from), &ReadCtx::default())?;
         let state = views.get(&opened.id).map(|v| v.state.clone()).unwrap_or_default();

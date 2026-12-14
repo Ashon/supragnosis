@@ -13,6 +13,11 @@
 > rename, and why a decided rename stays decided on this node; D2 names the inner forms of `propose`
 > and `review` and says the act fails rather than leave a rename pending; Section 4's I2 and I16 rows,
 > Section 5 and Section 6 step 2 follow.
+>
+> Revised 2026-12-15 after step 1 (an audit of #437): a rename's conditions read the rows before its
+> verdict for good, after its undo too, so no copy lands in any name a decided rename renamed, not
+> only a marked one (D1, D5); the act also waits past its verdict's millisecond (D2); Section 5 owes
+> a peer's future clock.
 
 ## 1. Why this exists
 
@@ -96,8 +101,10 @@ lets a check run there only if it is monotone in the growing log, until I7's fix
 
   A row, verdict or rename that comes later cannot flip these. A concurrent earlier-HLC event
   could, so validity is final at causal stability (I16, federation.md 7a), and on one node it holds
-  because **no local path adds an earlier-HLC row to a renamed name**: `rekey_workspace` refuses a
-  renamed name as its target, and `migrate_legacy_ids` refuses to run in one (D5). Each condition is
+  because **no local path adds an earlier-HLC row to a name a decided rename renamed**, while its
+  marker stands and after an undo lifts it, since the rename's conditions still read the rows before
+  its verdict: `rekey_workspace` refuses such a name as its target, `migrate_legacy_ids` refuses to
+  run in one, and the act renames nothing into one (D5). Each condition is
   monotone, but the set of markers is not: a late copy can make a pending rename valid at its old
   HLC, and its marker can then un-decide a later rename. So no local path leaves a stamped rename
   pending: the act reads the copy condition before it casts (D2). This node has no sync.
@@ -153,10 +160,12 @@ prefix checks and the courtesies, for example:
 A failed check reads its own sentence, and Rename is disabled.
 
 **The act fails rather than leave a rename pending.** After the copy it reads the copy condition over
-the log its verdict's prefix will be, and casts nothing if it fails. A local row orders by its
-millisecond and the prefix is strict, so the act casts its verdict only once the clock has passed
-the log's last row; otherwise a withdraw of the same millisecond would read open in the prefix. If
-the fold still does not
+the log its verdict's prefix will be, and casts nothing if it fails, and the open rename it filed
+waits for the act again. A local row orders by its millisecond and the prefix is strict, so the act
+casts its verdict only once the clock has passed the log's last row; otherwise a withdraw of the
+same millisecond would read open in the prefix. After the cast it holds the guard until the clock
+has passed the verdict's millisecond too, so no local row shares it, and a sync backfill, which
+breaks a tie of milliseconds by id, cannot move a later row before it. If the fold still does not
 decide its verdict merged, as a clock stepped back could make it (Section 5), `rename_workspace`
 returns an error saying so, never an answer that reads open.
 
@@ -218,9 +227,10 @@ Two writes keep their workspace:
   proportion. The check is one config read at the act.
 - **No chains.** A name that is already marked, or is a rename's target, cannot be renamed, and
   nothing is renamed into a marked name. So no cycle can form on one node. Nothing is copied into a
-  marked name either: `rekey_workspace` refuses one as its target, and `migrate_legacy_ids` refuses
-  to run in one, since both write rows that order before the rename's verdict (D1). *(Added with
-  step 1.)* If a log ever holds a
+  name a decided rename renamed either, marked or undone: `rekey_workspace` refuses one as its
+  target, `migrate_legacy_ids` refuses to run in one, and the act renames nothing into one, since
+  each writes rows that order before that rename's verdict (D1). The name itself can be renamed
+  again, and written to. *(Added with step 1, widened to undone names after it.)* If a log ever holds a
   valid a -> b and b -> c, a concurrency only sync can produce, a read follows one marker and never
   a second. Chains are owed (Section 5).
 - **Undo** says plainly, before it is cast, that the records written under a's name since the
@@ -261,7 +271,7 @@ Options:
   Supragnosis app; this copies and leaves the old name live".
 
 **Recommendation: (b).** The engine function is shared, so nothing is duplicated. It refuses a
-renamed name as its target (D5).
+name a decided rename renamed as its target (D5).
 
 ### D8. The smallest surface
 
@@ -289,7 +299,7 @@ Checked against docs/principles.md and the proposal invariants.
 | P23 and proposal-workflow.md 3.3 | revised - a sixth intent, renaming a workspace, as a seventh kind |
 | I2 a proposal folds its own workspace's events | agrees, with one reach - the rename and its verdict are filed and folded in a, and only reads naming a look at the result; the marker conditions (D1) also read the renames filed in other workspaces, since a must be no marker's target. *(Revised with step 1.)* |
 | I13 the fold recomputes blocking checks | agrees - the kind's `blocking_checks` read the payload alone, so they are monotone, as Section 6's note requires |
-| I16 Merged is absorbing | agrees - a decided rename never reads Blocked later: its payload checks cannot change, and its other conditions read the prefix before its verdict, final at causal stability and, on one node, because no local path adds an earlier-HLC row to a renamed name (D1, D5). *(Revised with step 1: the re-key and the migration could.)* |
+| I16 Merged is absorbing | agrees - a decided rename never reads Blocked later: its payload checks cannot change, and its other conditions read the prefix before its verdict, final at causal stability and, on one node, because no local path adds an earlier-HLC row to a name a decided rename renamed, marked or undone (D1, D5). *(Revised with step 1: the re-key and the migration could; and after it: into an undone name too.)* |
 | 7.1 (f) | agrees - the kind is the first to carry the stamp |
 | I17 | revised - a rename's merge is the person's direct act, as a recall's, and the console marker proves the path, not a person |
 | P24 | agrees - writes by name are not refused; each refusal says why and where to act instead |
@@ -324,8 +334,9 @@ Checked against docs/principles.md and the proposal invariants.
   misled by it.
 - **A clock stepped back.** A local row orders by its wall-clock `observed_at`, so a write to a after
   a rename, on a clock stepped back past the verdict, lands in the prefix and can turn the rename
-  open. It is 7.1 (c)-(e)'s limit too. Revisit when a flip is seen, or local writes get a monotone
-  HLC.
+  open. It is 7.1 (c)-(e)'s limit too. Likewise a peer's row a second or more in this node's future
+  makes every rename refuse until the clock passes it, since the act casts only after the log's last
+  row. Revisit when a flip or such a refusal is seen, or local writes get a monotone HLC.
 - **A copy is any row that cites its source.** The copy condition counts a row in b whose
   `derived_from` names an a row, so an agent's row that only cites it counts. It is harmless while
   the act re-keys everything first. Revisit when a rename reads valid with a row uncopied.
