@@ -311,7 +311,7 @@ function itemDetail(it) {
   // every opened proposal carries, is not drawn (Section 29.7).
   const opened = ev && ev.opened;
   parts.push(html`<div class="sec">${word("whoAsked")}</div>`, opened
-    ? html`<div class="hint"><button type="button" class="linkish" data-obs="${opened.id}">${whoLine(opened.effective_tier, authorOf(opened))}</button></div>`
+    ? html`<div class="hint"><button type="button" class="linkish" data-obs="${opened.id}">${whoLine(eventTier(opened), authorOf(opened))}</button></div>`
     : html`<div class="hint">${p.opened_at ? new Date(p.opened_at).toLocaleString(LANG) : ""}</div>`);
   const acts = [];
   const ready = !!v;   // the diff and checks are on screen

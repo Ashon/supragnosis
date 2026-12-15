@@ -46,7 +46,9 @@ function obsWhenFull(ms) { const d = new Date(ms); return Number.isFinite(d.getT
 // gold (human-confirmed). The full tier text lives in the expanded provenance.
 // A tier's mark wherever a row or card shows one: the ring the map draws for that tier, as the Trust
 // legend draws it (design-system.md Section 9), so a mark means one thing on every surface.
-function tierDot(t) { return html`<span class="tsw tmark t-${String(t)}" title="${tipText(tierName(t))}"></span>`; }
+// A proposal event names no tier: its record's own tier is the verdict row's, not who cast it.
+function eventTier(o) { return o && o.proposal ? "" : (o && o.effective_tier) || ""; }
+function tierDot(t) { return !t ? "" : html`<span class="tsw tmark t-${String(t)}" title="${tipText(tierName(t))}"></span>`; }
 
 // Content-first row: a quiet meta line (tier dot + compact time) over the observation content (the
 // primary element, clamped to 2 lines). Host and the rest move to the expanded provenance.
@@ -106,20 +108,22 @@ function proposalLine(p) {
 }
 
 // A Log row (design-system.md Section 9, U17): what happened, in words, under a who-line - the tier,
-// who and when (a proposal event's row names no tier: a verdict record's own tier is not who cast it), marked with the ring the map draws for that tier. Rows from one minute say the time
-// once, on the first. Called as a map callback, so `list` is the rows it is one of.
+// who and when, with the tier's ring before it. A proposal event has neither: the tier of a verdict
+// record is not who cast it (eventTier). Rows from one minute say the time once, on the first.
+// Called as a map callback, so `list` is the rows it is one of.
 function obsRowHtml(o, i, list) {
   const a0 = authorOf(o) || {};
   const text = o.proposal ? proposalLine(o.proposal) : o.content;
   const cls = o.proposal ? "otext ev" : "otext";
   const when = obsWhen(a0.observed_at);
   const prev = i > 0 && Array.isArray(list) ? authorOf(list[i - 1]) || {} : null;
-  const who = [o.proposal ? "" : tierName(o.effective_tier), writerFor(a0), prev && obsWhen(prev.observed_at) === when ? "" : when]
+  const tier = eventTier(o);
+  const who = [tier ? tierName(tier) : "", writerFor(a0), prev && obsWhen(prev.observed_at) === when ? "" : when]
     .filter(Boolean).join(" - ");
   return html`${[
     html`<div class="obs" data-id="${o.id}">`,
     html`<button type="button" class="ohead" title="${tipText(word("openObservation"))}">`,
-      html`<span class="ometa">${tierDot(o.effective_tier)}`,
+      html`<span class="ometa">${tierDot(tier)}`,
         html`<span class="owhen">${who}</span></span>`,
       html`<span class="${cls}">${text}</span>`,
     html`</button></div>`]}`;
@@ -130,7 +134,7 @@ function obsRowHtml(o, i, list) {
 // The single detail surface for both the node log column and the workspace Log tab (a log row opens
 // it, so the list stays a scannable list - the earlier cramped in-column expansion is gone).
 function obsCardHtml(o) {
-  const a0 = authorOf(o) || {};
+  const a0 = authorOf(o) || {}, tier = eventTier(o);
   // What grounds it, first: the reference its writer cited - a link only for a web address, since
   // the writer wrote it (P18) - and never a `surface:` marker, which the who-line says (Section 29.7).
   const cited = (o.attestations || []).map(a => a.source_ref).find(r => r && !/^surface:/.test(r));
@@ -139,7 +143,7 @@ function obsCardHtml(o) {
     : html`<div class="oc-cited">${word("cited")} <span class="selectable">${cited}</span></div>`;
   const parts = [html`<div class="card">`,
     html`<button class="close" title="${tipText(word("close"), "Esc")}" aria-label="${word("close")}"><span class="i i-x" aria-hidden="true"></span></button>`,
-    html`<div class="oc-meta">${tierDot(o.effective_tier)}<span class="octier">${tierName(o.effective_tier)}</span>`,
+    html`<div class="oc-meta">${tierDot(tier)}${tier ? html`<span class="octier">${tierName(tier)}</span>` : ""}`,
       html`<span class="ocwhen">${obsWhenFull(a0.observed_at)}</span></div>`,
     citedHtml,
     html`<div class="oc-content">${o.proposal ? proposalLine(o.proposal) : o.content}</div>`];
@@ -434,7 +438,7 @@ function renderStrip() {
   if (stripState.o) {
     const o = stripState.o, a = authorOf(o) || {};
     const first = String(o.content || "").split("\n")[0];
-    stripEl.innerHTML = html`${tierDot(o.effective_tier)}<span class="w">${writerFor(a)} ${obsWhen(a.observed_at)}</span><span class="t">${o.proposal ? proposalLine(o.proposal) : first}</span>`;
+    stripEl.innerHTML = html`${tierDot(eventTier(o))}<span class="w">${writerFor(a)} ${obsWhen(a.observed_at)}</span><span class="t">${o.proposal ? proposalLine(o.proposal) : first}</span>`;
   } else if (stripState.empty) {
     stripEl.innerHTML = html`<span class="t">${word("emptyTitle")}</span>`;
   } else {
