@@ -67,6 +67,14 @@ pub(crate) fn respond(
                     .to_string()
             }),
         }
+    } else if path == "/api/rename" && method != "POST" {
+        // The act is a POST, like /api/peer/share: it moves a workspace's records and redirects its
+        // writes, so the method says it is no read. The preview stays a GET.
+        Response {
+            status: "405 Method Not Allowed",
+            content_type: "application/json",
+            body: err_body("renaming a workspace is a POST"),
+        }
     } else if path == "/api/rename" || path == "/api/rename/preview" {
         // The person's Rename (docs/workspace-rename.md D2, D8): the console's act, reachable from
         // no agent surface (I17). It reads the node's share list at the act.

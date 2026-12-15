@@ -453,7 +453,7 @@ impl Engine {
     }
 
     /// What the Rename dialog shows before the act (D2): the dry run's counts, and every check the
-    /// act would refuse on, each its own sentence - the act's courtesies, then the prefix
+    /// act would refuse on, each its own sentence - the courtesies, or when none refuses, the prefix
     /// conditions. Rename is enabled when `refusals` is empty. Writes nothing.
     pub fn rename_preview(
         &self,
