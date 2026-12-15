@@ -31,7 +31,7 @@ async fn serve_uds(name: &str, engine: Arc<Engine>, events: broadcast::Sender<St
     let path = sock_path(name);
     let _ = std::fs::remove_file(&path); // leftover from a previous run of this same test
     let listener = supragnosis_viz::bind_uds(&path).await.expect("bind_uds");
-    tokio::spawn(supragnosis_viz::serve(engine, listener, events, None, None, None));
+    tokio::spawn(supragnosis_viz::serve(engine, listener, events, None, None, None, None));
     path
 }
 
@@ -45,7 +45,7 @@ async fn serve_uds_with_narrow(
     let path = sock_path(name);
     let _ = std::fs::remove_file(&path);
     let listener = supragnosis_viz::bind_uds(&path).await.expect("bind_uds");
-    tokio::spawn(supragnosis_viz::serve(engine, listener, events, None, Some(narrow), None));
+    tokio::spawn(supragnosis_viz::serve(engine, listener, events, None, Some(narrow), None, None));
     path
 }
 
@@ -456,6 +456,7 @@ async fn first_contact_is_the_nodes_own() {
         None,
         None,
         Some(view),
+        None,
     ));
     let seen = json_get(&uds_get(&path, "/api/clients").await);
     assert_eq!(seen["clients"][0]["name"], "claude-code", "{seen}");
@@ -1972,7 +1973,7 @@ async fn p17_socket_directory_denies_foreign_users_before_the_socket_mode() {
 
     let engine = Arc::new(Engine::new(Arc::new(InMemoryStore::new()), "h", "ws"));
     let listener = supragnosis_viz::bind_uds(&path).await.expect("bind_uds");
-    tokio::spawn(supragnosis_viz::serve(engine, listener, ev_channel(), None, None, None));
+    tokio::spawn(supragnosis_viz::serve(engine, listener, ev_channel(), None, None, None, None));
 
     let dir_mode = std::fs::metadata(&dir).expect("dir exists").permissions().mode() & 0o777;
     assert_eq!(
@@ -2446,4 +2447,83 @@ async fn a_console_repeat_says_what_it_found() {
     );
     assert!(in_force.get("verdict_observation_id").is_none(), "nothing cast: {in_force}");
     let _ = std::fs::remove_file(&sock);
+}
+
+/// The console's Rename (docs/workspace-rename.md D2, D8): the preview counts what the act would
+/// copy and writes nothing; the act renames and the list keeps the old name with its new one; the
+/// undo is previewed and cast the same way. A rename between a shared and an unshared name is
+/// refused in the preview and at the act, and a share list that cannot be read refuses as well.
+#[tokio::test]
+async fn the_console_previews_renames_and_undoes_a_workspace() {
+    let engine = Arc::new(Engine::new(Arc::new(InMemoryStore::new()), "h", "ws"));
+    engine
+        .observe(ObserveInput {
+            content: "Postgres stores orders".into(),
+            workspace: Some("old".into()),
+            source_ref: None,
+            confidence: None,
+            on_behalf_of: None,
+            derived_from: vec![],
+            entities: vec![],
+            relations: vec![],
+        })
+        .expect("observe");
+    let rows = || engine.store().all_observations(None).expect("rows").len();
+
+    let serve_with = |name: &'static str, shared: supragnosis_viz::SharedNames| {
+        let engine = engine.clone();
+        async move {
+            let path = sock_path(name);
+            let _ = std::fs::remove_file(&path);
+            let listener = supragnosis_viz::bind_uds(&path).await.expect("bind_uds");
+            tokio::spawn(supragnosis_viz::serve(
+                engine,
+                listener,
+                ev_channel(),
+                None,
+                None,
+                None,
+                Some(shared),
+            ));
+            path
+        }
+    };
+    let shared = serve_with("rename-shared", Arc::new(|| Ok(vec!["old".to_string()]))).await;
+    let preview = json_get(&uds_get(&shared, "/api/rename/preview?workspace=old&into=new").await);
+    let refusals = preview["refusals"].as_array().expect("refusals");
+    assert!(refusals.iter().any(|r| r.as_str().unwrap().contains("shared differently")));
+    let refused = uds_get(&shared, "/api/rename?workspace=old&into=new").await;
+    assert!(body_of(&refused, "400").contains("shared differently"), "{refused}");
+    let broken = serve_with("rename-broken", Arc::new(|| Err("bad toml".to_string()))).await;
+    let failed = uds_get(&broken, "/api/rename?workspace=old&into=new").await;
+    assert!(body_of(&failed, "500").contains("bad toml"), "{failed}");
+
+    let path = serve_with("rename", Arc::new(|| Ok(Vec::new()))).await;
+    let before = rows();
+    let preview = json_get(&uds_get(&path, "/api/rename/preview?workspace=old&into=new").await);
+    assert_eq!(preview["refusals"], serde_json::json!([]), "{preview}");
+    assert_eq!(
+        (preview["rekey"]["moved"].as_u64(), preview["undo"].as_bool()),
+        (Some(1), Some(false))
+    );
+    assert_eq!(rows(), before, "a preview writes nothing");
+
+    let done = json_get(&uds_get(&path, "/api/rename?workspace=old&into=new").await);
+    assert_eq!(done["state"], "merged", "{done}");
+    let list = json_get(&uds_get(&path, "/api/workspaces").await);
+    let old = list.as_array().unwrap().iter().find(|w| w["name"] == "old").cloned();
+    assert_eq!(
+        old.as_ref().map(|o| &o["renamed_to"]),
+        Some(&serde_json::json!("new")),
+        "{list}"
+    );
+
+    let undo = json_get(&uds_get(&path, "/api/rename/preview?workspace=old&into=old").await);
+    assert_eq!(
+        (undo["undo"].as_bool(), &undo["refusals"]),
+        (Some(true), &serde_json::json!([]))
+    );
+    json_get(&uds_get(&path, "/api/rename?workspace=old&into=old").await);
+    let list = json_get(&uds_get(&path, "/api/workspaces").await);
+    assert!(list.as_array().unwrap().contains(&serde_json::json!("old")), "{list}");
 }

@@ -4417,6 +4417,10 @@ const REGISTRY: &[(u8, &str, &[Clause])] = &[
             "p23_a_rekey_does_not_carry_proposal_events_into_the_new_workspace",
             // The rename act refuses what the fold would not decide, and its config courtesies.
             "p23_a_rename_refuses_the_default_differently_shared_names_open_proposals_and_chains",
+            // The preview answers the same checks before the act, each its own sentence, and the
+            // console's routes preview, cast and undo it.
+            "p23_the_rename_preview_answers_what_the_act_would_do_and_writes_nothing",
+            "the_console_previews_renames_and_undoes_a_workspace",
         ])),
         c("a reviewer is shown the informative checks - blast radius and the payload's trust profile",
           Evidence::Deferred(

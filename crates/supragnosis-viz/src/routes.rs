@@ -5,7 +5,7 @@ use supragnosis_engine::Engine;
 
 use crate::act_api::{
     namesakes_response, narrow_share_response, propose_merge_response, propose_split_response,
-    reify_response, review_response,
+    reify_response, rename_response, review_response,
 };
 use crate::read_api::{
     about_response, curation_response, explain_response, graph_response, health_response,
@@ -14,21 +14,31 @@ use crate::read_api::{
 };
 use crate::resolve_api::{resolve_preview_response, resolve_response, resolve_undo_response};
 use crate::{
-    ClientsView, FedStatus, NarrowShare, VIEWER_CSS, VIEWER_GL_JS, VIEWER_HTML, VIEWER_JS,
-    VIEWER_SIM_JS,
+    ClientsView, FedStatus, NarrowShare, SharedNames, VIEWER_CSS, VIEWER_GL_JS, VIEWER_HTML,
+    VIEWER_JS, VIEWER_SIM_JS,
 };
 
-/// The response to one non-streaming request: the two endpoints the wiring layer hooks in, then
-/// the engine's routes.
+/// What the wiring layer hands the viewer, each absent where nothing provides it.
+#[derive(Clone, Default)]
+pub(crate) struct Hooks {
+    pub(crate) fed: Option<FedStatus>,
+    pub(crate) narrow: Option<NarrowShare>,
+    pub(crate) clients: Option<ClientsView>,
+    pub(crate) shared: Option<SharedNames>,
+}
+
+/// The response to one non-streaming request: the endpoints the wiring layer hooks in, then the
+/// engine's routes.
 pub(crate) fn respond(
     engine: &Engine,
     method: &str,
     path: &str,
     query: &str,
-    fed: Option<&FedStatus>,
-    narrow: Option<&NarrowShare>,
-    clients: Option<&ClientsView>,
+    hooks: &Hooks,
 ) -> Response {
+    let Hooks { fed, narrow, clients, shared } = hooks;
+    let (fed, narrow, clients, shared) =
+        (fed.as_ref(), narrow.as_ref(), clients.as_ref(), shared.as_ref());
     if path == "/api/peer/share" {
         // POST, unlike every other endpoint here. The GET-with-side-effect convention the rest of
         // this surface uses is defensible because no third-party origin can reach a 0600 unix socket,
@@ -56,6 +66,17 @@ pub(crate) fn respond(
                 "{\"clients\":null,\"note\":\"this server does not record first contact\"}"
                     .to_string()
             }),
+        }
+    } else if path == "/api/rename" || path == "/api/rename/preview" {
+        // The person's Rename (docs/workspace-rename.md D2, D8): the console's act, reachable from
+        // no agent surface (I17). It reads the node's share list at the act.
+        match shared.map(|f| f()).unwrap_or_else(|| Ok(Vec::new())) {
+            Ok(shared) => rename_response(engine, query, &shared, path == "/api/rename"),
+            Err(e) => Response {
+                status: "500 Internal Server Error",
+                content_type: "application/json",
+                body: err_body(&format!("the node's share list could not be read: {e}")),
+            },
         }
     } else {
         route(engine, method, path, query)

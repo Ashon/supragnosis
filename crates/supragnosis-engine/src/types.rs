@@ -261,6 +261,18 @@ pub struct RenameReport {
     pub state: String,
 }
 
+/// What [`Engine::rename_preview`] answers: the rename it previews (`undo` when `into` is the
+/// workspace itself), the dry run's counts, and each check the act would refuse on, in its own
+/// sentence.
+#[derive(Serialize, Debug)]
+pub struct RenamePreview {
+    pub workspace: String,
+    pub into: String,
+    pub undo: bool,
+    pub rekey: RekeyReport,
+    pub refusals: Vec<String>,
+}
+
 /// What [`Engine::migrate_legacy_ids`] re-created, skipped, and why.
 #[derive(Serialize, Debug, Default)]
 pub struct MigrateReport {

@@ -454,3 +454,46 @@ pub(crate) fn narrow_share_response(
         },
     }
 }
+
+/// `/api/rename/preview?workspace=a&into=b` and `/api/rename?...`: the Rename dialog's preview and
+/// the person's act (docs/workspace-rename.md D2, D8). `into` equal to `workspace` is the undo. The
+/// preview answers the dry run's counts and every refusal, each its own sentence; the act answers
+/// what it did, or its refusal as a 400. `shared` is the node's `share_workspaces`.
+pub(crate) fn rename_response(
+    engine: &Engine,
+    query: &str,
+    shared: &[String],
+    act: bool,
+) -> Response {
+    let param = |k: &str| {
+        query
+            .split('&')
+            .find_map(|kv| kv.strip_prefix(&format!("{k}=")))
+            .map(percent_decode)
+    };
+    let (Some(from), Some(into)) = (param("workspace"), param("into")) else {
+        return Response {
+            status: "400 Bad Request",
+            content_type: "application/json",
+            body: err_body("rename needs ?workspace=<name>&into=<new name> (into=<name> undoes)"),
+        };
+    };
+    let answer = if act {
+        engine.rename_workspace(&from, &into, shared).map(|r| serde_json::to_string(&r))
+    } else {
+        engine
+            .rename_preview(&from, &into, shared)
+            .map(|p| serde_json::to_string(&p))
+            .map_err(Into::into)
+    };
+    match answer {
+        Ok(Ok(json)) => Response { status: "200 OK", content_type: "application/json", body: json },
+        Ok(Err(e)) => store_failure(&e),
+        Err(supragnosis_engine::ObserveError::Store(e)) => store_failure(&e),
+        Err(e) => Response {
+            status: "400 Bad Request",
+            content_type: "application/json",
+            body: err_body(&e.to_string()),
+        },
+    }
+}

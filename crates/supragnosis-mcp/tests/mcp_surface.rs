@@ -2092,9 +2092,11 @@ async fn a_renamed_workspace_answers_from_its_new_name() {
     };
     let list: Value = serde_json::from_str(text).expect("json");
     assert!(
-        list.as_array().is_some_and(|a| a
-            .contains(&json!({ "name": "old", "renamed_to": "new", "proposal": rename }))
-            && a.contains(&json!("new"))),
+        list.as_array().is_some_and(|a| a.contains(&json!("new"))
+            && a.iter().any(|w| w["name"] == "old"
+                && w["renamed_to"] == "new"
+                && w["proposal"] == json!(rename)
+                && w["renamed_at"].is_u64())),
         "{list}"
     );
     client.cancel().await.expect("client shutdown");
