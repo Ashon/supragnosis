@@ -720,7 +720,7 @@ Each concern names what is built and what is owed; the milestone of an owed part
 ## 13. Open Decisions
 
 **Decided**
-- The identity of the "server" (Section 5): **a supragnosis hub node + remote MCP-HTTP exposure** (integrating an external backend is out of scope). [o]
+- The identity of the "server" (Section 5): **a supragnosis hub node** for device sync and pairing (integrating an external backend is out of scope). [o] Revised: the remote MCP-HTTP exposure decided here was frozen on 2026-10-23 and removed in 0.11.0 ([remote-server.md](remote-server.md) Section 13); an AI app reaches its own device's daemon through the bridge.
 - T-Box bootstrap: **a small default set + extension** - promoted to [`principles.md`](principles.md) Principle 10. [o]
 - Embedding default: **local (fastembed)**, behind a compile feature. [o] Resolved in M2 - `fastembed`
   when built with the feature, else `none` (keyword degrade); `hashing` is a deterministic dev

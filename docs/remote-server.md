@@ -349,9 +349,12 @@ that every change to the MCP surface, the hub and the app had to step around.
   1), and what steps 2-3 left in the app, the window's remote page.
 
 **What stays.** The hub's listener for sync and pairing; each machine's daemon, console and bridge
-to its own daemon; federated retrieval over sync (`search_knowledge`'s `scope`); and the local
-viewer's `/api/surface` as it is, `surface: "local"` included, so a page loaded before an upgrade
-still finds it. The viewer's branches for the read tier, always taken once the surface was always
+to its own daemon; and the local viewer's `/api/surface` as it is, `surface: "local"` included, so
+a page loaded before an upgrade still finds it. Federated retrieval over sync (`search_knowledge`'s
+`scope` of `remote` or `both`, served by the hub's `/sync/search`) also stayed in code, but it is
+frozen and is not to be built on: on 2026-12-15 the author ruled that the hub does device sync and
+pairing only (the hub-mode rule of the repository's CLAUDE.md, design proportion), so a hub
+answers no one's queries. Nothing new goes on it, and removing it is a later decision of its own. The viewer's branches for the read tier, always taken once the surface was always
 local, went in the tripwire cleanup that followed, and the page no longer reads the field.
 
 **What a machine that used them meets.**
