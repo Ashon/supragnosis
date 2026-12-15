@@ -235,7 +235,8 @@ impl Engine {
                  64 lowercase hex characters, as search hits and get_entity give it, not a prefix"
             )));
         }
-        let workspace = input.workspace.unwrap_or_else(|| self.default_workspace.clone());
+        let workspace =
+            self.written_in(input.workspace.unwrap_or_else(|| self.default_workspace.clone()))?;
         let prov =
             self.provenance(&workspace, input.source_ref, input.confidence, input.on_behalf_of);
 
@@ -335,9 +336,13 @@ impl Engine {
         let edges = self.relation_rows(&workspace, Some(&touched_edges), cx.overlay.as_ref())?;
         // Nothing is owed: the row lands with its projection or not at all (K1), and no entry the
         // ledger already holds for this id - a sync apply of the same content - is cleared (K2).
+        let copies = !obs.derived_from.is_empty();
         self.store.commit_projected(obs, entities, edges)?;
         self.note_app(app_key.as_deref());
         self.log_epoch.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        if copies {
+            self.renames_moved();
+        }
 
         Ok(ObserveOutput { observation_id, entities: entity_ids, relations })
     }
@@ -381,7 +386,8 @@ impl Engine {
                 )));
             }
         }
-        let workspace = input.workspace.unwrap_or_else(|| self.default_workspace.clone());
+        let workspace =
+            self.written_in(input.workspace.unwrap_or_else(|| self.default_workspace.clone()))?;
         let prov = self.provenance(&workspace, input.source_ref, None, input.on_behalf_of);
 
         // Synthesize readable content so the definition is also keyword/semantic searchable (Principle 22).
@@ -434,7 +440,11 @@ impl Engine {
     /// winner is arrival-order independent (Principle 16) and converges across nodes once stamps exist.
     /// Accumulates a corroboration count (sources) and the representative (highest) trust tier.
     pub fn types(&self, workspace: Option<&str>) -> Result<Vec<TypeDefView>, StoreError> {
-        self.types_in(workspace, &ReadCtx::default())
+        let ws = self.read_scope(workspace)?;
+        let hidden = self.hidden_names(ws.as_deref())?;
+        let mut types = self.types_in(ws.as_deref(), &ReadCtx::default())?;
+        types.retain(|t| !hidden.contains(&t.workspace));
+        Ok(types)
     }
 
     /// [`Engine::types`] over an existing read context, so a caller that already loaded the

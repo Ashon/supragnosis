@@ -11,8 +11,9 @@ impl SupragnosisServer {
         if let Some(why) = self.all_is_no_place("observe", &req.workspace) {
             return err_json(&why);
         }
-        // Carried on the event so the viewer knows the scope.
-        let workspace = req.workspace.clone();
+        // Carried on the event so the viewer knows the scope: a renamed name's new one, where the
+        // engine files it (docs/workspace-rename.md D4).
+        let (workspace, renamed) = self.named(&req.workspace);
         let input = ObserveInput {
             content: req.content,
             workspace: Some(req.workspace),
@@ -67,6 +68,9 @@ impl SupragnosisServer {
                 );
                 let mut answer = serde_json::to_value(&out).unwrap_or(serde_json::Value::Null);
                 answer["workspace"] = workspace.clone().into();
+                if let Some(r) = renamed {
+                    answer["renamed"] = r.into();
+                }
                 if new_ws {
                     if let Some(note) = self.new_workspace_note(&workspace) {
                         answer["note"] = note.into();
@@ -102,25 +106,28 @@ impl SupragnosisServer {
                 self.engine.emit_from(
                     writing_app().as_deref(),
                     Event::GetEntity {
-                        id: asked,
+                        id: asked.clone(),
                         name: Some(view.entity.canonical_name.clone()),
                         found: true,
                     },
                 );
-                to_json(&view)
+                with_counterpart(&self.engine, &asked, &view)
             }
             // Open-world assumption (Principle 5): absence is not falsehood but unknown.
             // We do not return "not found" as an error, so the LLM does not misread absence as negation.
             Ok(Ok((None, None))) => self.unknown_entity(&asked),
             // The id of an observation hit: the record itself, as its resource answers it, since a
             // client may give its agent no way to read a resource (docs/recall.md Section 5).
-            Ok(Ok((None, Some(observation)))) => serde_json::json!({
-                "found": true,
-                "kind": "observation",
-                "id": asked,
-                "observation": observation,
-            })
-            .to_string(),
+            Ok(Ok((None, Some(observation)))) => with_counterpart(
+                &self.engine,
+                &asked,
+                &serde_json::json!({
+                    "found": true,
+                    "kind": "observation",
+                    "id": asked,
+                    "observation": observation,
+                }),
+            ),
             // A backend failure differs from absence (Principle 5) - surfaced as an explicit error so it is not misread as "nothing there".
             Ok(Err(e)) => store_failure_json(&e),
             Err(e) => err_json(&format!("internal error - retry: {e}")),
@@ -223,6 +230,7 @@ impl SupragnosisServer {
         let query = req.query.clone();
         // `*` is every workspace here, as an omitted one is (design-system.md Section 29.15).
         let ws = req.workspace.clone().filter(|w| !is_all(w));
+        let renamed = ws.as_deref().and_then(|w| self.named(w).1);
         let limit = req.limit.unwrap_or(20);
         let engine = self.engine.clone();
         let searched =
@@ -250,6 +258,9 @@ impl SupragnosisServer {
                 );
                 let mut resp =
                     serde_json::json!({ "mode": out.mode, "hits": self.named_hits(&out.hits) });
+                if let Some(r) = renamed {
+                    resp["renamed"] = r.into();
+                }
                 if !remote_results.is_empty() {
                     resp["remote"] = serde_json::Value::Array(remote_results);
                 }
@@ -331,6 +342,11 @@ impl SupragnosisServer {
     async fn workspace_map(&self, Parameters(req): Parameters<WorkspaceMapRequest>) -> String {
         // Omitted, '*', 'all' or '' reads every workspace (None), as search_knowledge does.
         let ws_arg = req.workspace.filter(|w| !is_all(w));
+        // A renamed name is surveyed in its new one, and the answer names that (workspace-rename.md D3).
+        let (ws_arg, renamed) = match ws_arg.map(|w| self.named(&w)) {
+            Some((w, r)) => (Some(w), r),
+            None => (None, None),
+        };
         let limit = req.limit.unwrap_or(20);
         // The minimum size cannot go below 2 (size<2 is not a hyperedge).
         let min_size = req.min_size.unwrap_or(2).max(2);
@@ -377,6 +393,9 @@ impl SupragnosisServer {
                 "matched": qualifying,
             },
         });
+        if let Some(r) = renamed {
+            resp["renamed"] = r.into();
+        }
         // Do not silence truncation (no silent caps) + zero hits is absence != negation (Principle 5).
         if qualifying > shown {
             resp["note"] = serde_json::Value::String(format!(
@@ -450,7 +469,7 @@ impl SupragnosisServer {
             };
             defs.push(EngineTypeDefInput { target, name: d.name, description: d.description });
         }
-        let written = req.workspace.clone();
+        let (written, renamed) = self.named(&req.workspace);
         let input = DefineTypeInput {
             workspace: Some(req.workspace),
             source_ref: req.source_ref,
@@ -465,8 +484,12 @@ impl SupragnosisServer {
         .await
         {
             Ok(Ok(observation_id)) => {
-                serde_json::json!({ "observation_id": observation_id, "workspace": written })
-                    .to_string()
+                let mut answer =
+                    serde_json::json!({ "observation_id": observation_id, "workspace": written });
+                if let Some(r) = renamed {
+                    answer["renamed"] = r.into();
+                }
+                answer.to_string()
             }
             Ok(Err(e)) => err_json(&e.to_string()),
             Err(e) => err_json(&format!("internal error - retry: {e}")),
@@ -496,7 +519,7 @@ impl SupragnosisServer {
             };
             affected_types.push(EngineAffectedType { target, name: a.name });
         }
-        let written = req.workspace.clone();
+        let (written, renamed) = self.named(&req.workspace);
         let note = no_effect_note(&req.kind);
         let input = EngineProposeInput {
             workspace: Some(req.workspace),
@@ -532,6 +555,9 @@ impl SupragnosisServer {
                 .collect::<Vec<_>>();
                 if !note.is_empty() {
                     answer["note"] = note.join(". ").into();
+                }
+                if let Some(r) = renamed {
+                    answer["renamed"] = r.into();
                 }
                 answer.to_string()
             }

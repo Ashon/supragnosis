@@ -129,6 +129,12 @@ impl Engine {
                     .into(),
             ));
         }
+        // A proposal naming a renamed name is filed in its new one, and one naming a record of the
+        // old name is refused with the id to act on instead (docs/workspace-rename.md D4).
+        let mut input = input;
+        let ws = input.workspace.take().unwrap_or_else(|| self.default_workspace.clone());
+        input.workspace = Some(self.written_in(ws)?);
+        self.refuse_renamed_ids(&input.targets)?;
         // Read and written under the write lock, so two acts cannot both ask again (below).
         let _write = self.write_guard.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         self.propose_locked(input, marker, anew)
@@ -376,6 +382,7 @@ impl Engine {
         self.store.commit_projected(obs, Vec::new(), Vec::new())?;
         self.note_app(app_key.as_deref());
         self.log_epoch.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.renames_moved();
         Ok(Proposed { id, state, found })
     }
 

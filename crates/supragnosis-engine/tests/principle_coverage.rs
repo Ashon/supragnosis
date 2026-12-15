@@ -3819,6 +3819,9 @@ const REGISTRY: &[(u8, &str, &[Clause])] = &[
             // The live-set door supersedes only within one workspace: a cross-workspace re-key
             // keeps both rows live, so the unscoped view drops nothing a scoped view still shows.
             "p3_a_rekey_keeps_the_source_row_live_in_the_unscoped_view",
+            // A renamed name leaves the unscoped view only once every row has its copy, and the
+            // workspace list still names it (workspace-rename.md D3).
+            "p3_a_renamed_name_leaves_the_unscoped_view_only_with_every_row_copied",
         ])),
         c("a destruction demand leaves an absorbing tombstone that propagates and refuses re-ingest",
           Evidence::Deferred(
@@ -4064,7 +4067,16 @@ const REGISTRY: &[(u8, &str, &[Clause])] = &[
             "node_id_derives_from_public_key_and_is_stable",
         ])),
         c("an identifier stays resolvable after the thing it names is merged away",
-          Evidence::Scenario(&["get_entity_forwards_a_merged_id"])),
+          Evidence::Scenario(&[
+            "get_entity_forwards_a_merged_id",
+            // A renamed name's rows and entities stay readable by id and name their counterpart,
+            // and the name itself reads the new one (workspace-rename.md D3).
+            "p14_a_read_naming_a_renamed_name_answers_from_the_new_one",
+            // A write naming it is filed in the new name, under the id it has there (D4).
+            "p14_a_write_naming_a_renamed_name_lands_in_the_new_one",
+            // The agent's tools and resources say so in their answers.
+            "a_renamed_workspace_answers_from_its_new_name",
+          ])),
         c("one content counts once even when a re-keying leaves it under two ids",
           Evidence::Scenario(&[
             // Content-address dedup normally makes this automatic. `migrate` is the case where one
@@ -4419,6 +4431,8 @@ const REGISTRY: &[(u8, &str, &[Clause])] = &[
             "p23_demotion_overrides_below_base",
             // A rename copies, reprojects, then marks; an undo lifts the marker.
             "p23_a_rename_copies_then_marks_and_an_undo_lifts_the_marker",
+            // A rename that arrives reads once the reproject that follows it has run.
+            "p23_a_rename_that_arrives_reads_after_the_reproject_that_follows_it",
         ])),
         c("every proposal kind the surface accepts has a commit effect",
           Evidence::Deferred(
@@ -4524,6 +4538,9 @@ const REGISTRY: &[(u8, &str, &[Clause])] = &[
               // direction: refused unchanged rather than served with rows dropped and fields
               // stripped (compatibility.md Section 3.3).
               "a_store_a_later_release_raised_is_refused_unchanged",
+              // An act on an id of a renamed name would land nowhere visible, so it is refused
+              // with the id to act on instead (workspace-rename.md D4).
+              "p24_an_act_on_an_id_of_a_renamed_name_is_refused_with_its_counterpart",
           ])),
         c("a workaround applies to the running state and never rewrites the operator's file",
           Evidence::Structural(

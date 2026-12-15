@@ -35,6 +35,7 @@ mod proposals;
 mod propose;
 mod read;
 mod rename;
+pub use rename::{Counterpart, WorkspaceName};
 mod review;
 mod search;
 mod types;
@@ -211,6 +212,12 @@ pub struct Engine {
     /// from before it. Without this the rule "do not read through a context after writing" would be
     /// a convention, and the only thing enforcing it would be whoever reads the code next.
     log_epoch: std::sync::atomic::AtomicU64,
+    /// The log's rename decisions, with the `rename_epoch` they were folded at (docs/workspace-rename.md
+    /// Section 6 step 2): every read and write that names a workspace resolves it, and the fold reads
+    /// the whole log.
+    renames: std::sync::Mutex<Option<(u64, rename::Renames)>>,
+    /// Bumped after each write that can change a rename decision (see [`Engine::renames_moved`]).
+    rename_epoch: std::sync::atomic::AtomicU64,
     /// Whether the ingest doors refuse credential-shaped text (Principle 17). On by default; the
     /// operator can disable it for a node whose corpus trips the patterns, which is a decision worth
     /// making explicitly rather than by silently overriding each refusal.
@@ -242,6 +249,8 @@ impl Engine {
             write_guard: std::sync::Mutex::new(()),
             policy: Arc::new(TierWeighted),
             log_epoch: std::sync::atomic::AtomicU64::new(0),
+            renames: std::sync::Mutex::new(None),
+            rename_epoch: std::sync::atomic::AtomicU64::new(0),
             clock: Arc::new(SystemClock),
             scan_secrets: true,
             host: host.into(),

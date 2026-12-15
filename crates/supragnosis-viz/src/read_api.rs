@@ -251,8 +251,19 @@ pub(crate) fn explain_response(engine: &Engine, query: &str) -> Response {
         };
     };
     match engine.explain_entity_local(&entity) {
-        Ok(Some(ex)) => match serde_json::to_string(&ex) {
-            Ok(json) => Response { status: "200 OK", content_type: "application/json", body: json },
+        Ok(Some(ex)) => match serde_json::to_value(&ex) {
+            Ok(mut json) => {
+                // An entity of a renamed name names its counterpart in the new one
+                // (workspace-rename.md D3).
+                if let Ok(Some(c)) = engine.counterpart(&entity) {
+                    json["counterpart"] = serde_json::to_value(c).unwrap_or_default();
+                }
+                Response {
+                    status: "200 OK",
+                    content_type: "application/json",
+                    body: json.to_string(),
+                }
+            }
             Err(e) => Response {
                 status: "500 Internal Server Error",
                 content_type: "application/json",
@@ -420,9 +431,10 @@ pub(crate) fn surface_response(engine: &Engine, query: &str) -> Response {
 }
 
 /// `/api/workspaces` - the list of workspaces that hold knowledge (sorted, Principle 16). The viewer's
-/// workspace picker consumes it - letting you click to pick rather than type a name. A failure is 500 (Principle 5).
+/// workspace picker consumes it - letting you click to pick rather than type a name. A renamed one is
+/// `{name, renamed_to, proposal}` (workspace-rename.md D3). A failure is 500 (Principle 5).
 pub(crate) fn workspaces_response(engine: &Engine) -> Response {
-    match engine.workspaces() {
+    match engine.workspace_list() {
         Ok(list) => match serde_json::to_string(&list) {
             Ok(json) => Response { status: "200 OK", content_type: "application/json", body: json },
             Err(e) => Response {

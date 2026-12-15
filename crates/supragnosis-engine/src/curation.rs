@@ -329,9 +329,11 @@ impl Engine {
     /// (Principle 1/16) - it computes nothing into the canon, so no gate is involved. The commit side
     /// (proposals/verdicts) is a separate, gated flow (docs/proposal-workflow.md).
     pub fn curation(&self, workspace: Option<&str>) -> Result<CurationReport, StoreError> {
+        let ws = self.read_scope(workspace)?;
+        let workspace = ws.as_deref();
         let cx = &ReadCtx::default();
-        let all_entities = self.store.all_entities(workspace)?;
-        let relations = self.store.all_relations(workspace)?;
+        let all_entities = self.entities_seen(workspace)?;
+        let relations = self.relations_seen(workspace)?;
         // Apply accepted merges: a merged-away entity is resolved, so drop it from the candidate set and
         // rewire relations through its canonical id (so an accepted dedup stops showing as a candidate).
         let fwd = self.merge_forwarding(workspace, cx)?;

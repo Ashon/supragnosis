@@ -534,6 +534,23 @@ error sentences were reworded, and these answers changed:
   `supragnosis status`, and a failed internal task reads "internal error - retry". A caller that
   matched the old sentences as text no longer matches.
 
+**A renamed workspace answers from its new name** ([workspace-rename.md](workspace-rename.md) D3,
+D4). No tool or argument was removed or renamed. Nothing below changes until a rename is decided,
+and only the person's Rename act in the app decides one. Once "a" is renamed to "b", these answers
+changed:
+- `observe`, `define_type` and `propose` naming a are filed in b, under the id the content has
+  there. The answer's `workspace` is b, and an added `renamed` says "a was renamed to b".
+  `search_knowledge` and `workspace_map` naming a read b and carry the same `renamed`, and so do the
+  graph and hypergraph resources read with a.
+- A read naming no workspace, or `*`, leaves a out: each of its rows has its copy in b, so nothing
+  is read twice and nothing is lost.
+- `get_entity`, and the observation and entity resources, given an id of a answer it as before and
+  add `counterpart`: `{renamed_from: a, workspace: b, id}`, the id to act on in b.
+- `propose` refuses targets that are ids of a and names the counterpart to act on in b.
+- `supragnosis://workspaces` lists a as `{name, renamed_to, proposal}` in place of its name. The
+  other entries stay names, so a client that reads strings only meets the object once a rename is
+  decided.
+
 ## 8. The app and the daemon
 
 The app and the formula ship together, but nothing makes them run together. The cask depends on

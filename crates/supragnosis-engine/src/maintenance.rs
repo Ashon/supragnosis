@@ -203,6 +203,7 @@ impl Engine {
         }
         if !dry_run && report.moved > 0 {
             self.log_epoch.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            self.renames_moved();
         }
         Ok(report)
     }
@@ -253,6 +254,7 @@ impl Engine {
         }
         if report.migrated > 0 {
             self.log_epoch.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            self.renames_moved();
         }
         Ok(report)
     }
@@ -490,6 +492,9 @@ impl Engine {
         ws: &str,
         prepared: &HashMap<String, Vec<f32>>,
     ) -> Result<ReprojectReport, StoreError> {
+        // A sync round appends without this engine and ends with this reproject, so the rename
+        // decisions are folded again after it.
+        self.renames_moved();
         // K2: what this reproject repays is what the ledger held BEFORE it read the log. An append
         // landing while it runs - only a sync apply or a stamp, which append without the write
         // guard - may be missing from the snapshot it projects, so its entry stays for the next

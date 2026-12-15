@@ -18,7 +18,7 @@ impl Engine {
         workspace: Option<&str>,
         limit: usize,
     ) -> Result<SearchOutput, StoreError> {
-        Ok(self.search_traced(query, workspace, limit)?.0)
+        Ok(self.search_traced(query, self.read_scope(workspace)?.as_deref(), limit)?.0)
     }
 
     /// [`Engine::search`], with the two sets the viewer reads to say how each hit was reached: the
@@ -30,7 +30,12 @@ impl Engine {
         workspace: Option<&str>,
         limit: usize,
     ) -> Result<(SearchOutput, HitSet, HitSet), StoreError> {
-        let keyword = self.store.search(query, workspace, limit)?;
+        // An all-workspaces search leaves a renamed name out, and its rows' copies take twice the
+        // slots meanwhile, so it asks for more and keeps `limit` (workspace-rename.md D3).
+        let hidden = self.hidden_names(workspace)?;
+        let asked = if hidden.is_empty() { limit } else { limit * 2 };
+        let keyword =
+            self.seen_hits(self.store.search(query, workspace, asked)?, &hidden, limit)?;
         let matched: HitSet = keyword.iter().map(|h| (h.kind, h.id.clone())).collect();
 
         // The query embedding is computed once and shared by the observation/entity semantic searches.
@@ -42,8 +47,12 @@ impl Engine {
         let mode = if qvec.is_some() { SearchMode::Hybrid } else { SearchMode::Keyword };
         let (semantic_obs, semantic_ent) = match &qvec {
             Some(v) => (
-                self.store.search_semantic(v, workspace, limit)?,
-                self.store.search_semantic_entities(v, workspace, limit)?,
+                self.seen_hits(self.store.search_semantic(v, workspace, asked)?, &hidden, limit)?,
+                self.seen_hits(
+                    self.store.search_semantic_entities(v, workspace, asked)?,
+                    &hidden,
+                    limit,
+                )?,
             ),
             None => (Vec::new(), Vec::new()),
         };
@@ -76,6 +85,8 @@ impl Engine {
         workspace: Option<&str>,
         limit: usize,
     ) -> Result<ViewerSearch, StoreError> {
+        let ws = self.read_scope(workspace)?;
+        let workspace = ws.as_deref();
         let (out, matched, fused) = self.search_traced(query, workspace, limit)?;
         let fwd = self.merge_forwarding(workspace, &ReadCtx::default())?;
         let mut seen = HashSet::new();
