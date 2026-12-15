@@ -70,6 +70,42 @@ impl Engine {
                  proposal's own workspace, which list_proposals names"
             )));
         };
+        // A reject or a withdrawal the fold would read as nothing is refused, saying why (P21, P24):
+        // Merged is absorbing (I16) and a withdrawal has closed the proposal for good. One on a
+        // rejected or blocked proposal is taken: a withdrawal closes it, a reject concludes a blocked
+        // merge Rejected (proposal-workflow.md Section 4), and a console reject is the person's no
+        // that the Suggestions read.
+        if matches!(decision.as_str(), "reject" | "withdraw") {
+            let act = if decision == "reject" { "a reject" } else { "a withdrawal" };
+            match view.state.as_str() {
+                "merged" => {
+                    return Err(ObserveError::Invalid(format!(
+                        "proposal {proposal} is merged, which is final, so {act} on it changes \
+                         nothing. A reversal is a new proposal: a claim_demotion for a promotion, \
+                         an Un-merge (entity_split) for an entity_merge"
+                    )))
+                }
+                "withdrawn" => {
+                    return Err(ObserveError::Invalid(format!(
+                        "proposal {proposal} was withdrawn, which closed it for good, so {act} on \
+                         it changes nothing. Open a new proposal if the change is wanted"
+                    )))
+                }
+                _ => {}
+            }
+        }
+        // Withdrawing is the proposer's act (Section 8), and the agent surface may not decide entity
+        // identity either way (Section 10 [impl]): a proposal whose opening carries the console's
+        // mark was opened by the person, so an agent's withdrawal of it is refused.
+        if decision == "withdraw" && surface == VerdictSurface::Agent {
+            let opened = self.store.get_observation(&proposal)?;
+            if opened.as_ref().is_some_and(console_cast) {
+                return Err(ObserveError::Invalid(format!(
+                    "proposal {proposal} was opened by the person in the Supragnosis app, and \
+                     withdrawing it is theirs to do. A `comment` or a `reject` is accepted here"
+                )));
+            }
+        }
         // Fail fast on a local merge attempt that the fold would refuse anyway. This is a courtesy,
         // not the gate: the fold is what enforces (a replicated verdict never reaches this path), so
         // this exists to say WHY rather than to let the caller discover a "blocked" state later.

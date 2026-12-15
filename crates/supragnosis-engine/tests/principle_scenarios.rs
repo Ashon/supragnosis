@@ -102,15 +102,30 @@ fn graph_shape(engine: &Engine) -> (Vec<String>, Vec<(String, String, String)>) 
 
 /// guard (proposal-workflow.md I16, principles.md P23): once a merge verdict is in the log, no
 /// later or concurrent event can retroactively cancel the promotion - a coexisting reject must
-/// lose to the absorbing merge, in every arrival order.
+/// lose to the absorbing merge, in every arrival order. This node's review refuses a reject on a
+/// merged proposal, since it would change nothing, so the reject that follows the merge arrives as
+/// another node's verdict would: a row in the log.
 #[test]
 fn i16_merge_absorbs_over_conflicting_reject_in_any_order() {
     for reviews in [["reject", "merge"], ["merge", "reject"]] {
-        let (_store, engine) = engine();
+        let (store, engine) = engine();
         let (x, y) = mergeable_pair(&engine);
         let p = propose_merge(&engine, &[&x, &y], &y, "alice");
         for decision in reviews {
-            review(&engine, &p, decision, "bob");
+            if decision == "reject" && reviews[0] == "merge" {
+                let refused = engine.review_proposal(
+                    None,
+                    p.clone(),
+                    "reject".into(),
+                    None,
+                    Some("bob".into()),
+                    VerdictSurface::Console,
+                );
+                assert!(refused.is_err(), "a reject on a merged proposal is refused here");
+                store.add_observation(replicated_reject(&p)).expect("a reject arrives");
+            } else {
+                review(&engine, &p, decision, "bob");
+            }
         }
         let props = engine.list_proposals(Some(WS)).expect("list");
         assert_eq!(props.len(), 1);
@@ -120,6 +135,31 @@ fn i16_merge_absorbs_over_conflicting_reject_in_any_order() {
         );
         assert_eq!(props[0].verdicts, 2, "both verdicts must stay counted (P3: nothing erased)");
     }
+}
+
+/// A reject verdict on `proposal` as another node's review writes it, arriving as a log row.
+fn replicated_reject(proposal: &str) -> Observation {
+    Observation::with_assertions(
+        format!("proposal(reject) {proposal}"),
+        Provenance {
+            host: "host-b".into(),
+            on_behalf_of: Some("bob".into()),
+            workspace: WS.into(),
+            source_ref: None,
+            observed_at: supragnosis_core::now_millis(),
+            confidence: None,
+            trust_tier: TrustTier::default(),
+            sync: None,
+        },
+        Assertions {
+            proposal_events: vec![supragnosis_core::ProposalEventAssertion {
+                proposal: proposal.into(),
+                event: supragnosis_core::ProposalEventKind::Verdict,
+                payload: r#"{"decision":"reject","note":null}"#.into(),
+            }],
+            ..Default::default()
+        },
+    )
 }
 
 // --- P16 / P6: a contradictory merge cycle -----------------------------------------------------

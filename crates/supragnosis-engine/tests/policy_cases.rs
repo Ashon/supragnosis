@@ -23,8 +23,8 @@ use supragnosis_core::{
     ProposalEventAssertion, ProposalEventKind, Provenance, TrustTier, VERDICT_SURFACE_CONSOLE,
 };
 use supragnosis_engine::{
-    DefineTypeInput, Engine, EntityInput, ObserveInput, ProposeInput, RelationInput, TypeDefInput,
-    VerdictSurface,
+    DefineTypeInput, Engine, EntityInput, ObserveError, ObserveInput, ProposeInput, RelationInput,
+    TypeDefInput, VerdictSurface,
 };
 use supragnosis_store::InMemoryStore;
 
@@ -1761,6 +1761,184 @@ fn p23_a_rejected_blocked_merge_concludes_rejected_and_keeps_its_merge_verdict()
         checks.iter().any(|c| c.name == "reversible target" && c.passed),
         "the merge verdict still makes it reversible: {checks:?}"
     );
+}
+
+/// GIVEN records in "x", WHEN "x" is renamed to, re-keyed into, or migrated in a name every surface
+/// reads as all workspaces ("*", "all", padded or not), THEN each is refused with the reason and
+/// nothing is written; and a stamped console merge of a rename into "all", as another node may cast
+/// it, reads blocked and leaves no marker (design-system.md Section 29.15, workspace-rename.md D5).
+#[test]
+fn p23_a_name_every_surface_reads_as_all_is_no_rename_or_copy_target() {
+    let (store, engine) = engine();
+    observe_in(&engine, "x", "a row in x", &["X"]);
+    let rows = every_row(&store);
+    for name in ["*", "all", " all "] {
+        let refused = engine.rename_workspace("x", name, &[]).expect_err("no rename into it");
+        assert!(refused.to_string().contains("all workspaces"), "{refused}");
+        let refused = engine.rekey_workspace("x", name, false).expect_err("no copy into it");
+        assert!(refused.to_string().contains("all workspaces"), "{refused}");
+        let refused = engine.migrate_legacy_ids(name).expect_err("no migration in it");
+        assert!(refused.to_string().contains("all workspaces"), "{refused}");
+    }
+    assert_eq!(every_row(&store), rows, "a refusal writes nothing");
+    let names = engine.workspaces().expect("workspaces");
+    assert!(!names.iter().any(|w| w == "*" || w == "all"), "{names:?}");
+
+    let payload = r#"{"kind":"workspace_rename","targets":["x"],"into":"all","rationale":"x"}"#;
+    let open = plant(
+        &store,
+        "x",
+        "proposal(open) rename",
+        None,
+        ProposalEventKind::Opened,
+        "",
+        payload,
+    );
+    plant(
+        &store,
+        "x",
+        "proposal(merge) stamped",
+        Some(VERDICT_SURFACE_CONSOLE),
+        ProposalEventKind::Verdict,
+        &open,
+        r#"{"decision":"merge","note":null,"effect":"workspace_rename"}"#,
+    );
+    let view = engine.get_proposal(None, &open).expect("get").expect("p");
+    assert_eq!(view.state, "blocked", "a rename into all is not a valid merge");
+    assert_eq!(engine.renamed_to("x").expect("marker"), None);
+}
+
+/// GIVEN a merged, a withdrawn and a rejected proposal, WHEN a reject or a withdrawal is cast on
+/// them, THEN one on the merged or the withdrawn proposal is refused, says the state and what to do
+/// instead, and writes nothing (P21, P24): it would change nothing. One on the rejected proposal is
+/// taken, and the withdrawal closes it. GIVEN a merge whose check holds it back, WHEN it is
+/// withdrawn, THEN it reads withdrawn; once the check passes it reads merged, as I16 decides a merge
+/// concurrent with a withdrawal.
+#[test]
+fn p23_a_reject_or_withdrawal_that_changes_nothing_is_refused_and_one_closes_a_blocked_merge() {
+    let (store, engine) = engine();
+    observe(&engine, "duplicates", &["Postgres", "PostgreSQL", "MySQL", "MariaDB"]);
+    let id = |name: &str| Entity::make_id(WS, name);
+    let state =
+        |proposal: &str| engine.get_proposal(None, proposal).expect("get").expect("p").state;
+    let review = |proposal: &str, decision: &str, surface: VerdictSurface| {
+        engine.review_proposal(None, proposal.into(), decision.into(), None, None, surface)
+    };
+    let case = Case::new("Principle 24", "an act that changes nothing is refused, saying why");
+
+    let merged = propose(
+        &engine,
+        "entity_merge",
+        vec![id("Postgres"), id("PostgreSQL")],
+        Some(id("PostgreSQL")),
+        None,
+    );
+    decide(&engine, &merged, "merge");
+    let withdrawn = propose(
+        &engine,
+        "entity_merge",
+        vec![id("MySQL"), id("MariaDB")],
+        Some(id("MySQL")),
+        None,
+    );
+    review(&withdrawn, "withdraw", VerdictSurface::Agent).expect("the proposer withdraws");
+    let before = snapshot(store.as_ref());
+    for (proposal, said) in [(&merged, "is merged"), (&withdrawn, "was withdrawn")] {
+        for (decision, surface) in
+            [("reject", VerdictSurface::Console), ("withdraw", VerdictSurface::Agent)]
+        {
+            let refused = review(proposal, decision, surface).expect_err("it changes nothing");
+            assert!(refused.to_string().contains(said), "{refused}");
+        }
+    }
+    case.changed_nothing(&before, &snapshot(store.as_ref()));
+    assert_eq!((state(&merged), state(&withdrawn)), ("merged".into(), "withdrawn".into()));
+
+    let rejected = propose(
+        &engine,
+        "entity_merge",
+        vec![id("MySQL"), id("MariaDB")],
+        Some(id("MariaDB")),
+        None,
+    );
+    decide(&engine, &rejected, "reject");
+    decide(&engine, &rejected, "reject");
+    review(&rejected, "withdraw", VerdictSurface::Agent).expect("a withdrawal closes it");
+    assert_eq!(state(&rejected), "withdrawn");
+
+    let ghost = id("never observed");
+    let blocked =
+        propose(&engine, "entity_merge", vec![id("Postgres"), ghost.clone()], Some(ghost), None);
+    plant_merge_verdict(&store, &blocked);
+    assert_eq!(state(&blocked), "blocked");
+    review(&blocked, "withdraw", VerdictSurface::Agent).expect("a withdrawal is taken");
+    assert_eq!(state(&blocked), "withdrawn", "a withdrawal closes a blocked merge");
+    observe(&engine, "the target arrives", &["never observed"]);
+    assert_eq!(state(&blocked), "merged", "a valid merge is absorbing (I16)");
+}
+
+/// GIVEN an entity_merge the person opened at the console, WHEN the agent surface withdraws it, THEN
+/// it is refused, says what the agent may do instead, and writes nothing; the person's withdrawal is
+/// taken, and an agent still withdraws a proposal the agent opened (proposal-workflow.md Section 8).
+#[test]
+fn p23_the_agent_surface_does_not_withdraw_a_proposal_the_person_opened() {
+    let (store, engine) = engine();
+    observe(&engine, "duplicates", &["Postgres", "PostgreSQL"]);
+    let (a, b) = (Entity::make_id(WS, "Postgres"), Entity::make_id(WS, "PostgreSQL"));
+    let input = |rationale: &str| ProposeInput {
+        workspace: None,
+        kind: "entity_merge".into(),
+        targets: vec![a.clone(), b.clone()],
+        into: Some(b.clone()),
+        tier: None,
+        rationale: Some(rationale.into()),
+        affected_types: vec![],
+        source_ref: None,
+        on_behalf_of: None,
+    };
+    let review = |proposal: &str, decision: &str, surface: VerdictSurface| {
+        engine.review_proposal(None, proposal.into(), decision.into(), None, None, surface)
+    };
+    let state =
+        |proposal: &str| engine.get_proposal(None, proposal).expect("get").expect("p").state;
+    let case = Case::new("Principle 23 (Section 8)", "withdrawing is the proposer's act");
+
+    let person = engine.propose_at_console(input("one database")).expect("the person opens it");
+    let before = snapshot(store.as_ref());
+    let refused = review(&person, "withdraw", VerdictSurface::Agent)
+        .expect_err("not the agent's to withdraw");
+    assert!(refused.to_string().contains("opened by the person"), "{refused}");
+    case.changed_nothing(&before, &snapshot(store.as_ref()));
+    assert_eq!(state(&person), "open");
+    review(&person, "comment", VerdictSurface::Agent).expect("a comment is taken");
+    review(&person, "withdraw", VerdictSurface::Console).expect("the person withdraws it");
+    assert_eq!(state(&person), "withdrawn");
+
+    let agent = engine.propose(input("two spellings")).expect("the agent opens one");
+    review(&agent, "withdraw", VerdictSurface::Agent).expect("the agent withdraws its own");
+    assert_eq!(state(&agent), "withdrawn");
+}
+
+/// GIVEN a renamed workspace, WHEN the re-key or the migration is refused - no name, the same name,
+/// a renamed name, a name read as all workspaces - THEN the refusal is a refusal with its reason,
+/// not a storage failure, so the CLI prints the reason alone (P5, P24).
+#[test]
+fn p24_a_refused_copy_says_why_and_is_not_a_storage_failure() {
+    let (_store, engine) = engine();
+    observe_in(&engine, "old", "a row in old", &["Old"]);
+    observe_in(&engine, "side", "a row in side", &["Side"]);
+    engine.rename_workspace("old", "new", &[]).expect("rename");
+    let refusals = [
+        engine.rekey_workspace("", "old", false).expect_err("no name"),
+        engine.rekey_workspace("side", "side", false).expect_err("the same name"),
+        engine.rekey_workspace("side", "old", false).expect_err("a renamed name"),
+        engine.rekey_workspace("side", "all", false).expect_err("all workspaces"),
+        engine.migrate_legacy_ids("old").expect_err("a renamed name"),
+    ];
+    for refused in refusals {
+        assert!(matches!(refused, ObserveError::Invalid(_)), "{refused:?}");
+        assert!(!refused.to_string().contains("store backend error"), "{refused}");
+    }
 }
 
 /// GIVEN a source the console confirmed, WHEN the undo read asks what reverses that confirmation,

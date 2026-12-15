@@ -39,7 +39,7 @@ pub(crate) fn rename_payload_checks(
     into: Option<&str>,
 ) -> [(&'static str, bool, String); 2] {
     let into = into.unwrap_or("");
-    let named = !into.is_empty() && into != "*" && into != "default";
+    let named = !supragnosis_core::names_all_workspaces(into) && into != "default";
     let own = targets.len() == 1 && targets[0] == ws;
     [
         (
@@ -48,8 +48,14 @@ pub(crate) fn rename_payload_checks(
             match (named, into == ws) {
                 (true, true) => format!("undoes the rename of {ws}"),
                 (true, false) => format!("renames {ws} to {into}"),
-                _ if into.is_empty() => "a rename names no new name in `into`".into(),
-                _ => format!("'{into}' cannot be a new name: no write lands in it by that name"),
+                _ if into.trim().is_empty() => "a rename names no new name in `into`".into(),
+                _ if into == "default" => {
+                    "'default' cannot be a new name: no write lands in it by that name".into()
+                }
+                _ => format!(
+                    "'{into}' cannot be a new name: every surface reads it as all workspaces, not \
+                     as one"
+                ),
             },
         ),
         (
@@ -217,7 +223,13 @@ impl Engine {
             return refuse("a rename names the workspace and its new name".into());
         }
         for name in [from, to] {
-            if name == "*" || name == self.default_workspace {
+            if supragnosis_core::names_all_workspaces(name) {
+                return refuse(format!(
+                    "'{name}' is not renamed, or renamed into: every surface reads it as all \
+                     workspaces, not as one"
+                ));
+            }
+            if name == self.default_workspace {
                 return refuse(format!(
                     "{name} is not renamed, or renamed into: it is the node's default workspace, \
                      where every write that names none lands"

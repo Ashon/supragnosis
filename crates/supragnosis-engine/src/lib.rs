@@ -17,7 +17,9 @@ use supragnosis_core::{
     VERDICT_SURFACE_PREFIX,
 };
 // Re-export the UI observability port/types - so mcp/viz can use them without depending on core directly.
-pub use supragnosis_core::{Event, EventEnvelope, EventSink, TrustTier, TypeTarget};
+pub use supragnosis_core::{
+    names_all_workspaces, Event, EventEnvelope, EventSink, TrustTier, TypeTarget, ALL_WORKSPACES,
+};
 
 mod belief;
 mod curation;
