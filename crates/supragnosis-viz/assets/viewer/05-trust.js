@@ -283,6 +283,7 @@ function chipIsCurrent(ws) {
 function renderChipsActive() {
   chipBar.querySelectorAll(".chip").forEach(c => c.classList.toggle("on", chipIsCurrent(c.dataset.ws)));
   radioGroup(chipBar, word("workspace"));
+  renderWsRename();
   syncSearchScope();
 }
 // The search field's placeholder tells the person what scope the query will run in.
@@ -299,7 +300,10 @@ async function loadWorkspaces() {
   try {
     const r = await fetch("/api/workspaces", { cache: "no-store" });
     if (!r.ok) return;
-    const list = await r.json();
+    // A renamed name is an object and no chip of its own; b's line names it (workspace-rename.md D8).
+    const all = await r.json();
+    const list = all.filter(w => typeof w === "string");
+    wsRenamed = all.filter(w => w && typeof w === "object");
     wsListed = list;
     const cur = currentWs();
     const mk = (label, val, cls) => {
@@ -330,8 +334,95 @@ async function loadWorkspaces() {
     }
     chipBar.replaceChildren(lbl, ...chips, ...note);
     radioGroup(chipBar, word("workspace"));   // one scope at a time (Section 4)
+    renderWsRename();
   } catch (e) { /* server not up - retry next cycle */ }
 }
+
+// --- Rename a workspace (docs/workspace-rename.md D8) ---------------------------------------------
+// With one workspace chosen, Rename... opens the dialog; under b, each name renamed into it reads
+// "also a, renamed <day>" with Undo rename. The node default is not offered: D5 refuses it.
+let wsRenamed = [];   // the renamed names, {name, renamed_to, proposal, renamed_at}
+const wsRenameEl = document.getElementById("wsrename");
+function renderWsRename() {
+  const cur = currentWs();
+  if (!cur || cur === "*" || cur === "all" || wsRenamed.some(w => w.name === cur)) { wsRenameEl.replaceChildren(); return; }
+  const day = ms => ms ? new Date(ms).toLocaleDateString(LANG) : "";
+  wsRenameEl.innerHTML = html`${[
+    ...wsRenamed.filter(w => w.renamed_to === cur).map(w => html`<div class="also"><span>${word(w.renamed_at ? "alsoRenamed" : "alsoRenamedUndated", { name: w.name, day: day(w.renamed_at) })}</span><button type="button" class="linkish" data-unrename="${w.name}">${word("undoRename")}</button></div>`),
+    html`<button type="button" class="linkish" data-rename="1">${word("renameOpen")}</button>`]}`;
+  wsRenameEl.querySelector("[data-rename]").onclick = () => openRename(cur, false);
+  wsRenameEl.querySelectorAll("[data-unrename]").forEach(b => { b.onclick = () => openRename(b.dataset.unrename, true); });
+}
+const renameDlg = document.getElementById("renameDlg");
+const renameInto = document.getElementById("renameInto"), renameGo = document.getElementById("renameGo");
+let renameAsk = null;   // {from, undo, into, preview, seq}
+function openRename(from, undo) {
+  renameAsk = { from, undo, into: undo ? from : "", preview: null, seq: 0 };
+  document.getElementById("renameTitle").textContent = word(undo ? "undoRenameOf" : "renameOf", { name: from });
+  document.getElementById("renameField").hidden = undo;
+  renameInto.value = "";
+  document.getElementById("renameNames").innerHTML = html`${(wsListed || []).filter(w => w !== from).map(w => html`<option value="${w}"></option>`)}`;
+  renameGo.textContent = word(undo ? "undoRename" : "renameAct");
+  drawRename();
+  if (!renameDlg.open) renameDlg.showModal();
+  (undo ? document.getElementById("renameCancel") : renameInto).focus();
+  if (undo) readRenamePreview();
+}
+// The preview's counts in sentences, then each refusal as the server wrote it (docs/i18n.md Section 5).
+function drawRename() {
+  const a = renameAsk, p = a.preview, says = [];
+  if (a.undo) says.push(html`<p>${word("undoStays", { a: a.from, b: (wsRenamed.find(w => w.name === a.from) || {}).renamed_to || "" })}</p>`, html`<p>${word("undoAfter", { a: a.from })}</p>`);
+  if (p && p.error) says.push(html`<p class="cbad">${p.error}</p>`);
+  else if (p && p.refusals.length) {
+    // What refuses it, each as the server wrote it (docs/i18n.md Section 5); the counts would mislead.
+    says.push(html`<p>${word("renameRefused")}</p>`, html`<div class="refusals">${p.refusals.map(r => html`<p class="cbad">${r}</p>`)}</div>`);
+  } else if (p && !a.undo) {
+    const k = p.rekey, v = { a: p.workspace, b: p.into };
+    says.push(html`<p>${word("renameMoves", { ...v, n: String(k.moved) })}</p>`);
+    if (k.already) says.push(html`<p>${word("renameAlready", { ...v, n: String(k.already) })}</p>`);
+    if (k.skipped_proposal_events) says.push(html`<p>${word("renameProposalsStay", { ...v, n: String(k.skipped_proposal_events) })}</p>`);
+    if (k.promotions_left_behind) says.push(html`<p>${word("renamePromotionsStay", { ...v, n: String(k.promotions_left_behind) })}</p>`);
+    says.push(html`<p>${word("renameAfter", v)}</p>`);
+  }
+  document.getElementById("renameSays").innerHTML = html`${says}`;
+  renameGo.disabled = !p || !!p.error || p.refusals.length > 0;
+}
+async function readRenamePreview() {
+  const a = renameAsk, seq = ++a.seq;
+  a.preview = null; drawRename();
+  if (!a.into) return;
+  const q = "?workspace=" + encodeURIComponent(a.from) + "&into=" + encodeURIComponent(a.into);
+  let p;
+  try {
+    const r = await fetch("/api/rename/preview" + q, { cache: "no-store" });
+    const j = await r.json().catch(() => ({}));
+    p = r.ok ? j : { error: j.error || word("serverAnsweredStatus", { status: r.status }) };
+  } catch (_) { p = { error: word("serverNotAnswering") }; }
+  if (renameAsk !== a || seq !== a.seq) return;   // a newer name was typed meanwhile
+  a.preview = p; drawRename();
+}
+let renameTyping = 0;
+renameInto.addEventListener("input", () => {
+  renameAsk.into = renameInto.value.trim(); renameAsk.preview = null; drawRename();
+  clearTimeout(renameTyping); renameTyping = setTimeout(readRenamePreview, 300);   // one read per pause
+});
+renameInto.addEventListener("keydown", e => { if (e.key === "Enter" && !renameGo.disabled) { e.preventDefault(); renameGo.click(); } });
+document.getElementById("renameCancel").onclick = () => renameDlg.close();
+renameDlg.addEventListener("close", () => { const b = wsRenameEl.querySelector("[data-rename]"); if (b) b.focus(); });
+// The act, then where things went, and the scope moves to the name the records are in now.
+renameGo.onclick = async () => {
+  const a = renameAsk;
+  renameGo.disabled = true;
+  const q = "?workspace=" + encodeURIComponent(a.from) + "&into=" + encodeURIComponent(a.into);
+  const r = await consoleWrite("/api/rename", q, null, null, null, true);
+  if (!r.ok) { a.preview = { error: r.why }; drawRename(); return; }
+  renameDlg.close();
+  const k = r.body.rekey || {}, to = a.undo ? a.from : a.into;
+  toast("ok", word(a.undo ? "unrenamedTitle" : "renamedTitle", { a: a.from, b: a.into }),
+    a.undo ? null : word("renamedWhere", { b: a.into, n: String(k.moved || 0), m: String(k.already || 0) }));
+  openedAll = false;
+  wsInput.value = to; beginWorkspaceTransition(); renderChipsActive(); loadWorkspaces(); poll();
+};
 
 // An empty workspace says it is empty, not that knowledge is missing (docs/onboarding.md Section 7):
 // what fills it, and the workspaces that hold knowledge, each with its count, one click away. The
