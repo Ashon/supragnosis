@@ -224,9 +224,11 @@ impl Engine {
         }
         for name in [from, to] {
             if supragnosis_core::names_all_workspaces(name) {
+                let instead =
+                    if name == from { " - re-key it into a named workspace first" } else { "" };
                 return refuse(format!(
                     "'{name}' is not renamed, or renamed into: every surface reads it as all \
-                     workspaces, not as one"
+                     workspaces, not as one{instead}"
                 ));
             }
             if name == self.default_workspace {
