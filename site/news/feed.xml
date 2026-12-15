@@ -6,6 +6,13 @@
     <description>Release notes for supragnosis, and longer notes on what was measured and learned while making it.</description>
     <language>en</language>
     <item>
+      <title>supragnosis v0.14.0</title>
+      <link>https://supragnosis.dev/news/v0.14.0/</link>
+      <guid>https://supragnosis.dev/news/v0.14.0/</guid>
+      <pubDate>Wed, 16 Dec 2026 00:00:00 +0000</pubDate>
+      <description>Upgrade, then restart once; rename a workspace in the app, and undo the rename.</description>
+    </item>
+    <item>
       <title>supragnosis v0.13.0</title>
       <link>https://supragnosis.dev/news/v0.13.0/</link>
       <guid>https://supragnosis.dev/news/v0.13.0/</guid>
@@ -88,13 +95,6 @@
       <guid>https://supragnosis.dev/news/v0.8.0/</guid>
       <pubDate>Tue, 20 Oct 2026 00:00:00 +0000</pubDate>
       <description>Upgrade the server and the app, then restart once; the map opens and moves at any size.</description>
-    </item>
-    <item>
-      <title>supragnosis v0.7.2</title>
-      <link>https://supragnosis.dev/news/v0.7.2/</link>
-      <guid>https://supragnosis.dev/news/v0.7.2/</guid>
-      <pubDate>Mon, 19 Oct 2026 00:00:00 +0000</pubDate>
-      <description>Upgrade the app and the server, then restart once; in full screen the title bar meets the edge.</description>
     </item>
   </channel>
 </rss>

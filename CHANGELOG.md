@@ -9,6 +9,7 @@ diff is already public.
 
 | Version | Date | |
 |---|---|---|
+| [v0.14.0](docs/releases/v0.14.0.md) | 2026-12-16 | Upgrade, then restart once; rename a workspace in the app, and undo the rename. |
 | [v0.13.0](docs/releases/v0.13.0.md) | 2026-12-15 | Upgrade, then restart once; merging entities is the person's act, and fewer suggestions. |
 | [v0.12.0](docs/releases/v0.12.0.md) | 2026-11-28 | Upgrade, then restart once; the app and the viewer speak Korean, and an agent opens a record. |
 | [v0.11.0](docs/releases/v0.11.0.md) | 2026-10-28 | Upgrade, reconnect Claude Code, restart; a session starts with what its project recorded. |
