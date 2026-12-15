@@ -81,6 +81,14 @@ impl Engine {
         workspace: Option<&str>,
         proposal: &str,
     ) -> Result<Option<GateUndo>, StoreError> {
+        self.or_in_new_name(workspace, |ws| self.undo_gate_in(ws, proposal))
+    }
+
+    fn undo_gate_in(
+        &self,
+        workspace: Option<&str>,
+        proposal: &str,
+    ) -> Result<Option<GateUndo>, StoreError> {
         let cx = &ReadCtx::default();
         let views = self.fold_proposals(workspace, cx)?;
         let Some(view) = views.get(proposal) else {

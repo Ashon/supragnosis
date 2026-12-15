@@ -71,7 +71,8 @@ impl Engine {
         let mut counts: BTreeMap<String, usize> = BTreeMap::new();
         let mut count_in = |ws: Option<&str>| -> Result<(), StoreError> {
             let fwd = self.merge_forwarding(ws, cx)?;
-            for e in self.store.all_entities(ws)? {
+            // Under None a renamed name's entities are left out: their copies count (D3).
+            for e in self.entities_seen(ws)? {
                 if !fwd.contains_key(&e.id) {
                     *counts.entry(e.kind).or_default() += 1;
                 }

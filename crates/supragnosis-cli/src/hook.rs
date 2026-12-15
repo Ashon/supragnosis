@@ -362,8 +362,11 @@ pub(crate) use supragnosis_mcp::utc_day;
 /// The line for a workspace whose log holds nothing on this node, naming the ones that hold
 /// something when the daemon says.
 fn no_records(workspace: &str, w: &World) -> String {
-    let known: Option<Vec<String>> =
-        (w.daemon)("/api/workspaces").and_then(|b| serde_json::from_str(&b).ok());
+    // A renamed workspace is listed as an object naming its new one (workspace-rename.md D3); the
+    // names to suggest are the others.
+    let known: Option<Vec<String>> = (w.daemon)("/api/workspaces")
+        .and_then(|b| serde_json::from_str::<Vec<serde_json::Value>>(&b).ok())
+        .map(|list| list.into_iter().filter_map(|v| v.as_str().map(String::from)).collect());
     let others = match known {
         None => String::new(),
         Some(k) if k.is_empty() => " (this node holds no workspace yet)".to_string(),
@@ -793,13 +796,18 @@ mod tests {
     /// recall.md Section 3 (RC4): the hook reads the workspace's log, so a workspace whose records
     /// carry no entities, which `/api/workspaces` does not list, is shown by its records. A log
     /// that holds nothing gets the line that the first observe creates it, naming the workspaces
-    /// the daemon lists when it lists them; no daemon, no line; a name with a space is encoded.
+    /// the daemon lists when it lists them, less a renamed one (workspace-rename.md D3); no daemon,
+    /// no line; a name with a space is encoded.
     #[test]
     fn a_workspace_is_reported_by_the_records_its_log_holds() {
         let repo = repo_with_a_commit("seed a log of notes");
         let name = repo.file_name().unwrap().to_str().unwrap().to_string();
         let input = start("SessionStart", "startup", &repo);
-        let listed = Some(serde_json::json!(["default", "folio"]));
+        let listed = Some(serde_json::json!([
+            "default",
+            "folio",
+            { "name": "old", "renamed_to": "folio", "proposal": "p" },
+        ]));
         let daemon = daemon_with(&name, log_of(5, 0, |i| format!("Note {i}.")), listed.clone());
         let w = World {
             note: &|_| {},

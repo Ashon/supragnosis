@@ -137,17 +137,20 @@ impl Engine {
     /// Marks the cached rename decisions stale, after a write that can change one: a proposal or a
     /// verdict, a row citing another (a rename's copy is one), a re-key or migration, and the
     /// reproject a sync round ends with. Any other local row is later than every verdict in the log,
-    /// so it sits in no decided rename's prefix and is no copy. Called after the write commits, so a
-    /// fold cached under the new epoch has read it.
+    /// so it sits in no decided rename's prefix and is no copy - while this node's clock does not
+    /// step back behind a verdict it has already stamped. Called after the write commits, so a fold
+    /// cached under the new epoch has read it.
     pub(crate) fn renames_moved(&self) {
         self.rename_epoch.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     }
 
     /// The log's rename decisions. A read with no overlay answers from the fold cached at the current
     /// rename epoch, so the cache never answers from before a local write that can change it. A
-    /// decided rename stays decided on any longer log (I16), so a cache older than a sync apply that
-    /// its reproject has not yet followed can lack a rename decided since, and never reads a decided
-    /// one undecided.
+    /// decided rename stays decided on any longer log (I16) under two conditions this node keeps
+    /// owed: no sync, whose rows carry another clock's HLCs and can land inside a prefix (the
+    /// replicated case, Revisit when sync is in use), and a local clock that does not step back
+    /// behind a verdict already stamped. Under them a stale cache can only lack a rename decided
+    /// since; it never reads a decided one undecided.
     pub(crate) fn rename_decisions(&self, cx: &ReadCtx) -> Result<Renames, StoreError> {
         if cx.overlay.is_some() {
             return self.rename_fold(cx);
@@ -196,6 +199,29 @@ impl Engine {
                 None => w.into(),
             })
             .collect())
+    }
+
+    /// The workspaces that hold knowledge, less the renamed ones: the names to suggest writing in.
+    pub fn live_workspaces(&self) -> Result<Vec<String>, StoreError> {
+        let markers = self.renamed_workspaces()?;
+        Ok(self.workspaces()?.into_iter().filter(|w| !markers.contains_key(w)).collect())
+    }
+
+    /// A by-id read in `workspace` that found nothing, read again in its new name when it was
+    /// renamed (D3): a proposal a write naming the old name filed in the new one. The old name is
+    /// read first, so its own proposals, the rename among them, stay readable by it.
+    pub(crate) fn or_in_new_name<T>(
+        &self,
+        workspace: Option<&str>,
+        read: impl Fn(Option<&str>) -> Result<Option<T>, StoreError>,
+    ) -> Result<Option<T>, StoreError> {
+        if let found @ Some(_) = read(workspace)? {
+            return Ok(found);
+        }
+        match workspace.map(|w| self.resolve_workspace(w)).transpose()? {
+            Some(n) if n.renamed.is_some() => read(Some(&n.workspace)),
+            _ => Ok(None),
+        }
     }
 
     /// The scope a read naming `workspace` reads (D3): a renamed name's new one, every workspace
@@ -308,12 +334,14 @@ impl Engine {
     pub(crate) fn refuse_renamed_ids(&self, targets: &[String]) -> Result<(), ObserveError> {
         for id in targets {
             if let Some(c) = self.counterpart(id)? {
-                let on = c.id.map(|cp| format!("act on {cp} in {}", c.workspace));
-                return Err(ObserveError::Invalid(format!(
-                    "{id} was renamed with {} - {}",
-                    c.renamed_from,
-                    on.unwrap_or_else(|| format!("act on its copy in {}", c.workspace))
-                )));
+                let (from, to) = (&c.renamed_from, &c.workspace);
+                return Err(ObserveError::Invalid(match c.id {
+                    Some(cp) => format!("{id} was renamed with {from} - act on {cp} in {to}"),
+                    // A proposal or verdict row is not copied (D2): it stays in the old name.
+                    None => format!(
+                        "{id} stays in {from}, which was renamed to {to}, and has no copy there -                          act on the ids of {to} instead"
+                    ),
+                }));
             }
         }
         Ok(())

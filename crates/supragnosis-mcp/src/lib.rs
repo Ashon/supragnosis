@@ -187,7 +187,7 @@ impl SupragnosisServer {
     /// 29.20): the workspaces that hold knowledge, nearest to the new name first by the distance
     /// between their letters and digits, then by name, ten at most and how many more.
     fn new_workspace_note(&self, ws: &str) -> Option<String> {
-        let mut known: Vec<String> = match self.engine.workspaces() {
+        let mut known: Vec<String> = match self.engine.live_workspaces() {
             Ok(list) => list.into_iter().filter(|w| w != ws).collect(),
             Err(_) => return None,
         };

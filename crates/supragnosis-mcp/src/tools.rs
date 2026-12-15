@@ -409,7 +409,7 @@ impl SupragnosisServer {
             // does not already know the names has no next move, so name them here - the dead end
             // corrects itself within the same call rather than requiring a lucky retry with '*'.
             let engine = self.engine.clone();
-            let listed = tokio::task::spawn_blocking(move || engine.workspaces()).await;
+            let listed = tokio::task::spawn_blocking(move || engine.live_workspaces()).await;
             let elsewhere: Vec<String> = match listed {
                 Ok(Ok(all)) => {
                     all.into_iter().filter(|w| Some(w.as_str()) != scope.as_deref()).collect()
