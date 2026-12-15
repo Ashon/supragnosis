@@ -243,10 +243,11 @@ pub struct GetEntityRequest {
 #[serde(deny_unknown_fields)]
 pub struct SearchRequest {
     /// Search scope: "local" (this node only, default), "remote" (the configured sync servers'
-    /// ontologies - federated retrieval), or "both". Local state can lag the remote store - use
-    /// remote/both when a local miss may just mean "not synced yet"; they ask about one workspace, so
-    /// name it. Remote hits are the server's retrieval surface: sync_pull the workspace to
-    /// materialize them locally before traverse/get_entity.
+    /// ontologies - federated retrieval), or "both". Remote and both are frozen (remote-server.md
+    /// Section 13; the author's ruling of 2026-12-15 that a hub does device sync and pairing only):
+    /// they still run and ask about one workspace, but nothing new is built on them. Remote hits are
+    /// the server's retrieval surface: sync_pull the workspace to materialize them locally before
+    /// traverse/get_entity.
     #[serde(default)]
     pub scope: Option<String>,
     /// Two or three topic words.

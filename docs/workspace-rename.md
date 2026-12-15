@@ -310,7 +310,10 @@ Checked against docs/principles.md and the proposal invariants.
 - principles.md Principle 23's list of intents reads seven kinds;
 - proposal-workflow.md 3.3 gains the row for `workspace_rename`;
 - proposal-workflow.md I17 gains the rename's merge and the path-not-person sentence;
-- proposal-workflow.md 7.1 names the rename's prefix conditions beside (c)-(e).
+- proposal-workflow.md 7.1 names the rename's prefix conditions beside (c)-(e);
+- principles.md Appendix A's "Review rigor" row says a rename is the person's console act and never
+  waits in review;
+- proposal-workflow.md Section 9's routing table gains the row for `workspace-rename`.
 
 **Registry rows** (crates/supragnosis-engine/tests/principle_coverage.rs):
 

@@ -3799,9 +3799,10 @@ const REGISTRY: &[(u8, &str, &[Clause])] = &[
         c("an observation with no delegation chain is treated lower in trust evaluation",
           Evidence::Deferred(
             "not built: evaluated_tier reads the claimed tier and the sync stamp, never \
-             on_behalf_of, so a chain-less observation ranks by its tier alone, and with one person \
-             behind every agent there is no one else to rank it below. Revisit when a second principal shares \
-             a workspace or an import brings in observations without a chain (M4 Phase 5)",
+             on_behalf_of, so a chain-less observation ranks by its tier alone, and with one \
+             person behind every agent there is no one else to rank it below. Revisit when a \
+             second principal shares a workspace or an import brings in observations without a \
+             chain (M4 Phase 5)",
         )),
     ]),
     (3, "Supersede, Don't Delete", &[
