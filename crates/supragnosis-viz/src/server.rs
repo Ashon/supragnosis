@@ -10,8 +10,8 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::broadcast;
 
-use crate::routes::{err_body, respond, Response};
-use crate::{asset, ClientsView, FedStatus, NarrowShare};
+use crate::routes::{err_body, respond, Hooks, Response};
+use crate::{asset, ClientsView, FedStatus, NarrowShare, SharedNames};
 
 /// Upper bound (bytes) for reading the request line + headers. GET-only, so there is no body; a
 /// request exceeding this bound is treated as malicious/malformed and dropped.
@@ -66,7 +66,9 @@ pub async fn serve(
     fed: Option<FedStatus>,
     narrow: Option<NarrowShare>,
     clients: Option<ClientsView>,
+    shared: Option<SharedNames>,
 ) -> anyhow::Result<()> {
+    let hooks = Hooks { fed, narrow, clients, shared };
     loop {
         // Peer trust is settled before accept ever runs: the socket file is 0600, so the OS only
         // lets the owning user connect (F19) - there is no per-connection trust decision left.
@@ -79,11 +81,9 @@ pub async fn serve(
         };
         let engine = Arc::clone(&engine);
         let events = events.clone();
-        let fed = fed.clone();
-        let narrow = narrow.clone();
-        let clients = clients.clone();
+        let hooks = hooks.clone();
         tokio::spawn(async move {
-            if let Err(e) = handle_conn(engine, &events, stream, fed, narrow, clients).await {
+            if let Err(e) = handle_conn(engine, &events, stream, hooks).await {
                 tracing::debug!(error = %e, "viz connection handling failed");
             }
         });
@@ -101,9 +101,7 @@ async fn handle_conn<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
     engine: Arc<Engine>,
     events: &broadcast::Sender<String>,
     mut stream: S,
-    fed: Option<FedStatus>,
-    narrow: Option<NarrowShare>,
-    clients: Option<ClientsView>,
+    hooks: Hooks,
 ) -> anyhow::Result<()> {
     let mut buf: Vec<u8> = Vec::with_capacity(1024);
     let mut chunk = [0u8; 1024];
@@ -152,15 +150,7 @@ async fn handle_conn<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
         method == "GET" && matches!(path, "/api/graph" | "/api/hypergraph" | "/api/observations");
     let (method, path, query) = (method.to_string(), path.to_string(), query.to_string());
     let (resp, etag) = tokio::task::spawn_blocking(move || {
-        let r = respond(
-            &engine,
-            &method,
-            &path,
-            &query,
-            fed.as_ref(),
-            narrow.as_ref(),
-            clients.as_ref(),
-        );
+        let r = respond(&engine, &method, &path, &query, &hooks);
         let etag = (conditional && r.status == "200 OK").then(|| body_etag(&r.body));
         (r, etag)
     })

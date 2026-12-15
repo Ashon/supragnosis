@@ -1449,6 +1449,40 @@ fn p23_a_rename_copies_then_marks_and_an_undo_lifts_the_marker() {
     assert_eq!(first.state, "merged");
 }
 
+/// GIVEN a workspace "old", WHEN the console previews its rename, THEN the preview counts what the
+/// act would copy and writes nothing, and every check the act would refuse on reads in the preview
+/// as its own sentence, with Rename refused at the act for the same reason (D2, D5, P24).
+#[test]
+fn p23_the_rename_preview_answers_what_the_act_would_do_and_writes_nothing() {
+    let (store, engine) = engine();
+    observe_in(&engine, "old", "Postgres and PostgreSQL", &["Postgres", "PostgreSQL"]);
+    let before = every_row(&store);
+
+    let preview = engine.rename_preview("old", "new", &[]).expect("preview");
+    assert!(preview.refusals.is_empty(), "{:?}", preview.refusals);
+    assert_eq!((preview.rekey.moved, preview.rekey.already, preview.undo), (1, 0, false));
+    assert_eq!(every_row(&store), before, "a preview writes nothing");
+
+    let shared = ["old".to_string()];
+    let both = engine.rename_preview("old", WS, &shared).expect("preview").refusals;
+    assert_eq!(both.len(), 2, "each failed check is its own sentence: {both:?}");
+    let act = engine.rename_workspace("old", WS, &shared).expect_err("refused").to_string();
+    assert_eq!(act, both[0]);
+    assert!(both[1].ends_with("share both or neither first"), "{both:?}");
+
+    let undo = engine.rename_preview("old", "old", &[]).expect("preview");
+    assert_eq!(undo.refusals, ["old is not renamed, so there is nothing to undo"]);
+
+    engine.rename_workspace("old", "new", &[]).expect("rename");
+    assert!(engine.rename_preview("old", "old", &[]).expect("preview").refusals.is_empty());
+    let chain = engine.rename_preview("new", "next", &[]).expect("preview").refusals;
+    assert!(!chain.is_empty(), "a rename's target is not renamed on");
+    assert_eq!(
+        engine.rename_workspace("new", "next", &[]).expect_err("refused").to_string(),
+        format!("new cannot be renamed: {}", chain.join("; "))
+    );
+}
+
 /// The renamed name "old" into "new", with one record holding two entities, a type and a proposal.
 fn renamed_old() -> (Arc<InMemoryStore>, Engine, String, String) {
     let (store, engine) = engine();
@@ -1483,8 +1517,12 @@ fn p3_a_renamed_name_leaves_the_unscoped_view_only_with_every_row_copied() {
 
     assert!(engine.workspaces().expect("workspaces").contains(&"old".to_string()));
     let listed = engine.workspace_list().expect("list");
-    assert!(listed
-        .contains(&serde_json::json!({ "name": "old", "renamed_to": "new", "proposal": rename })));
+    let old = listed.iter().find(|w| w["name"] == "old").expect("old is listed");
+    assert_eq!(
+        (&old["renamed_to"], &old["proposal"]),
+        (&serde_json::json!("new"), &serde_json::json!(rename))
+    );
+    assert!(old["renamed_at"].as_u64().is_some_and(|ms| ms > 0), "{old}");
     assert!(listed.contains(&serde_json::json!("new")));
 }
 
@@ -1626,7 +1664,10 @@ fn p24_an_act_on_an_id_of_a_renamed_name_is_refused_with_its_counterpart() {
         .expect_err("a gate act on the rename's row")
         .to_string();
     assert!(
-        why.contains("stays in old, which was renamed to new, and has no copy there"),
+        why.ends_with(
+            "stays in old, which was renamed to new, and has no copy there - act on the ids of \
+             new instead"
+        ),
         "{why}"
     );
     assert_eq!(every_row(&store), before, "a refused act writes nothing");

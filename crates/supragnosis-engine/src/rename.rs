@@ -190,12 +190,17 @@ impl Engine {
     /// The workspace list as `supragnosis://workspaces` and the viewer give it (D3): each name that
     /// holds knowledge, and a renamed one as `{name, renamed_to, proposal}`, so nothing is hidden (P3).
     pub fn workspace_list(&self) -> Result<Vec<serde_json::Value>, StoreError> {
-        let markers = self.renamed_workspaces()?;
+        let renames = self.rename_decisions(&ReadCtx::default())?;
         Ok(self
             .workspaces()?
             .into_iter()
-            .map(|w| match markers.get(&w) {
-                Some((to, id)) => serde_json::json!({"name": w, "renamed_to": to, "proposal": id}),
+            .map(|w| match renames.markers.get(&w) {
+                // `renamed_at` is the deciding verdict's time in ms, which b's "also a, renamed
+                // <day>" line reads (D8).
+                Some((to, id)) => serde_json::json!({
+                    "name": w, "renamed_to": to, "proposal": id,
+                    "renamed_at": renames.decided.get(id).map(|(_, hlc)| hlc.wall),
+                }),
                 None => w.into(),
             })
             .collect())
@@ -339,7 +344,8 @@ impl Engine {
                     Some(cp) => format!("{id} was renamed with {from} - act on {cp} in {to}"),
                     // A proposal or verdict row is not copied (D2): it stays in the old name.
                     None => format!(
-                        "{id} stays in {from}, which was renamed to {to}, and has no copy there -                          act on the ids of {to} instead"
+                        "{id} stays in {from}, which was renamed to {to}, and has no copy there - \
+                         act on the ids of {to} instead"
                     ),
                 }));
             }
@@ -446,6 +452,87 @@ impl Engine {
         Ok(renames.markers.remove(workspace).map(|(to, _)| to))
     }
 
+    /// What the Rename dialog shows before the act (D2): the dry run's counts, and every check the
+    /// act would refuse on, each its own sentence - the act's courtesies, then the prefix
+    /// conditions. Rename is enabled when `refusals` is empty. Writes nothing.
+    pub fn rename_preview(
+        &self,
+        from: &str,
+        to: &str,
+        shared: &[String],
+    ) -> Result<RenamePreview, StoreError> {
+        let (from, to) = (from.trim(), to.trim());
+        let undo = from == to;
+        let mut refusals = self.rename_courtesies(from, to, shared);
+        let mut rekey = RekeyReport::default();
+        if refusals.is_empty() {
+            refusals = self.rename_conditions(from, to, &ReadCtx::default())?;
+            if !undo && refusals.is_empty() {
+                rekey = self.rekey_locked(from, to, true)?;
+            }
+        }
+        Ok(RenamePreview { workspace: from.into(), into: to.into(), undo, rekey, refusals })
+    }
+
+    /// The act's courtesies: what it refuses on the names and this node's config alone, which the
+    /// fold never reads (P16).
+    fn rename_courtesies(&self, from: &str, to: &str, shared: &[String]) -> Vec<String> {
+        if from.is_empty() || to.is_empty() {
+            return vec!["a rename names the workspace and its new name".into()];
+        }
+        let mut out = Vec::new();
+        for name in if from == to { vec![from] } else { vec![from, to] } {
+            if supragnosis_core::names_all_workspaces(name) {
+                let instead =
+                    if name == from { " - re-key it into a named workspace first" } else { "" };
+                out.push(format!(
+                    "'{name}' is not renamed, or renamed into: every surface reads it as all \
+                     workspaces, not as one{instead}"
+                ));
+            } else if name == self.default_workspace {
+                out.push(format!(
+                    "{name} is not renamed, or renamed into: it is the node's default workspace, \
+                     where every write that names none lands - rename another workspace"
+                ));
+            }
+        }
+        if shared.iter().any(|w| w == from) != shared.iter().any(|w| w == to) {
+            out.push(format!(
+                "{from} and {to} are shared differently (share_workspaces): a rename would move \
+                 knowledge between a shared and an unshared name - share both or neither first"
+            ));
+        }
+        out
+    }
+
+    /// The conditions the log sets on the act (D5): an undo needs a rename to undo; a rename, no
+    /// chain, a target nothing may be copied into, and no open proposal or decided merge in `from`.
+    fn rename_conditions(
+        &self,
+        from: &str,
+        to: &str,
+        cx: &ReadCtx,
+    ) -> Result<Vec<String>, StoreError> {
+        let renames = self.rename_decisions(cx)?;
+        if from == to {
+            return Ok(if renames.markers.contains_key(from) {
+                Vec::new()
+            } else {
+                vec![format!("{from} is not renamed, so there is nothing to undo")]
+            });
+        }
+        let rows = self.log(Some(from), cx)?;
+        let rows: Vec<&Observation> = rows.iter().collect();
+        let mut failures = marker_failures(from, to, &renames.markers);
+        if !renames.markers.contains_key(to) {
+            if let Some(why) = renames.copy_refusal(to) {
+                failures.push(format!("{why}, so nothing is renamed into it"));
+            }
+        }
+        failures.extend(self.rename_proposal_failures(&rows, from, to, "", &renames, cx)?);
+        Ok(failures)
+    }
+
     /// Renames workspace `from` to `to`, the person's Rename in the app (docs/workspace-rename.md
     /// D1, D2, D5); `to` equal to `from` undoes its rename, and the copies stay. Under one write
     /// guard it copies `from`'s records into `to` with the re-key, reprojects `to`, then opens the
@@ -461,51 +548,18 @@ impl Engine {
         let refuse = |why: String| Err(ObserveError::Invalid(why));
         let (from, to) = (from.trim(), to.trim());
         let undo = from == to;
-        // The act's courtesies read this node's config, which the fold never does (P16).
-        if from.is_empty() || to.is_empty() {
-            return refuse("a rename names the workspace and its new name".into());
-        }
-        for name in [from, to] {
-            if supragnosis_core::names_all_workspaces(name) {
-                let instead =
-                    if name == from { " - re-key it into a named workspace first" } else { "" };
-                return refuse(format!(
-                    "'{name}' is not renamed, or renamed into: every surface reads it as all \
-                     workspaces, not as one{instead}"
-                ));
-            }
-            if name == self.default_workspace {
-                return refuse(format!(
-                    "{name} is not renamed, or renamed into: it is the node's default workspace, \
-                     where every write that names none lands"
-                ));
-            }
-        }
-        if shared.iter().any(|w| w == from) != shared.iter().any(|w| w == to) {
-            return refuse(format!(
-                "{from} and {to} are shared differently (share_workspaces): a rename would move \
-                 knowledge between a shared and an unshared name"
-            ));
+        if let Some(why) = self.rename_courtesies(from, to, shared).into_iter().next() {
+            return refuse(why);
         }
         let _write = self.write_guard.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let cx = &ReadCtx::default();
-        let renames = self.rename_decisions(cx)?;
-        if undo && !renames.markers.contains_key(from) {
-            return refuse(format!("{from} is not renamed, so there is nothing to undo"));
-        }
-        if !undo {
-            let rows = self.log(Some(from), cx)?;
-            let rows: Vec<&Observation> = rows.iter().collect();
-            let mut failures = marker_failures(from, to, &renames.markers);
-            if !renames.markers.contains_key(to) {
-                if let Some(why) = renames.copy_refusal(to) {
-                    failures.push(format!("{why}, so nothing is renamed into it"));
-                }
-            }
-            failures.extend(self.rename_proposal_failures(&rows, from, to, "", &renames, cx)?);
-            if !failures.is_empty() {
-                return refuse(format!("{from} cannot be renamed: {}", failures.join("; ")));
-            }
+        let failures = self.rename_conditions(from, to, cx)?;
+        if !failures.is_empty() {
+            return refuse(if undo {
+                failures.join("; ")
+            } else {
+                format!("{from} cannot be renamed: {}", failures.join("; "))
+            });
         }
         let rekey = if undo {
             RekeyReport::default()

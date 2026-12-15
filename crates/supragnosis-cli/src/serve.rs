@@ -146,8 +146,22 @@ pub(crate) async fn spawn_viz(
     let engine = Arc::clone(engine);
     tokio::spawn(async move {
         let clients: supragnosis_viz::ClientsView = Arc::new(|| client_log().snapshot());
-        if let Err(e) =
-            supragnosis_viz::serve(engine, listener, events, fed, narrow, Some(clients)).await
+        // Read at each Rename, so a share added since the daemon started counts (D5).
+        let shared: supragnosis_viz::SharedNames = Arc::new(|| {
+            crate::fed::load()
+                .map(|c| c.map(|c| c.sync.share_workspaces).unwrap_or_default())
+                .map_err(|e| format!("{e:#}"))
+        });
+        if let Err(e) = supragnosis_viz::serve(
+            engine,
+            listener,
+            events,
+            fed,
+            narrow,
+            Some(clients),
+            Some(shared),
+        )
+        .await
         {
             tracing::error!(error = %e, "viz server terminated");
         }

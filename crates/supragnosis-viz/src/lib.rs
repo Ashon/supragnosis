@@ -88,6 +88,12 @@ pub type NarrowShare = Arc<dyn Fn(&str, &[String]) -> Result<Vec<String>, String
 /// this local socket only (O7).
 pub type ClientsView = Arc<dyn Fn() -> serde_json::Value + Send + Sync>;
 
+/// The node's `share_workspaces`, read from its config when asked, so the console's Rename refuses
+/// to move knowledge between a shared and an unshared name (docs/workspace-rename.md D5). Absent
+/// where no config is read: nothing is shared. A config that cannot be read is an error, never "nothing
+/// shared".
+pub type SharedNames = Arc<dyn Fn() -> Result<Vec<String>, String> + Send + Sync>;
+
 /// Where a page whose address names no scope opens (design-system.md Section 29.21), from the
 /// node's entities: `"all"` when other workspaces hold some and the default holds at most half of
 /// them - nothing included - and `"default"` otherwise.
