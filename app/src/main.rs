@@ -134,6 +134,9 @@ fn main() {
                 .map(|p| p.to_string())
                 .unwrap_or_else(|| "/".to_string());
             let if_none_match = forwarded_if_none_match(request.headers().get("if-none-match"));
+            // The request's own method, so a POST-only act (/api/rename) is not sent as a GET. No
+            // body is forwarded: every act takes its parameters in the query string.
+            let method = forwarded_method(request.method());
             tauri::async_runtime::spawn(async move {
                 let r = if target.starts_with("/api/events") {
                     // SSE cannot ride a request/response protocol - the viz-event bridge covers it.
@@ -147,8 +150,8 @@ fn main() {
                     resp(200, ctype, SHELL_CSP, bytes.to_vec())
                 } else if target.starts_with("/__shell/") {
                     resp(404, "text/plain", SHELL_CSP, b"not a shell asset".to_vec())
-                } else {
-                    let fetch = uds_request(&sock, "GET", &target, if_none_match.as_deref());
+                } else if let Some(method) = method {
+                    let fetch = uds_request(&sock, method, &target, if_none_match.as_deref());
                     match tokio::time::timeout(Duration::from_secs(15), fetch).await {
                         // The daemon's own policy governs the daemon's own page. An answer with no
                         // policy is forwarded with none, so a daemon that stopped sending one shows
@@ -189,6 +192,13 @@ fn main() {
                             br#"{"error":"viewer socket timed out"}"#.to_vec(),
                         ),
                     }
+                } else {
+                    resp(
+                        405,
+                        "application/json",
+                        SHELL_CSP,
+                        br#"{"error":"the viewer takes GET and POST only"}"#.to_vec(),
+                    )
                 };
                 responder.respond(r);
             });

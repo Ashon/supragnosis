@@ -33,8 +33,18 @@ pub(crate) fn forwarded_if_none_match(value: Option<&http::HeaderValue>) -> Opti
     (!v.is_empty() && v.bytes().all(|b| (0x20..0x7f).contains(&b))).then(|| v.to_string())
 }
 
+/// The method the `viz://` handler passes on: GET for the reads, POST for the console's acts that
+/// take it (`/api/rename`, `/api/peer/share`). Any other is answered 405 by the handler itself.
+pub(crate) fn forwarded_method(method: &http::Method) -> Option<&'static str> {
+    match *method {
+        http::Method::GET => Some("GET"),
+        http::Method::POST => Some("POST"),
+        _ => None,
+    }
+}
+
 /// One request over the socket, with no body - the viewer takes its parameters in the query string,
-/// POST included (its one POST is the console's narrowing act, `/api/peer/share`).
+/// POST included (the console's Rename, `/api/rename`, and its narrowing act, `/api/peer/share`).
 pub(crate) async fn uds_request(
     sock: &Path,
     method: &str,
