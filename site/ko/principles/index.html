@@ -156,7 +156,7 @@
           <details class="clauses">
             <summary><span class="bar" aria-hidden="true"><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell o"></i></span><span class="tally">조항 6개: 테스트됨 5개, 남은 과제 1개</span></summary>
             <ul class="cl">
-              <li><i class="cell t"></i><span><span lang="en">a re-arrival merges monotonically and drops nothing, in any order</span><span class="st">이름 붙은 테스트 6개로 검사</span></span></li>
+              <li><i class="cell t"></i><span><span lang="en">a re-arrival merges monotonically and drops nothing, in any order</span><span class="st">이름 붙은 테스트 7개로 검사</span></span></li>
               <li><i class="cell t"></i><span><span lang="en">every encoding the log has ever used stays readable</span><span class="st">이름 붙은 테스트 3개로 검사</span></span></li>
               <li><i class="cell t"></i><span><span lang="en">a relation accumulates attestations the way an entity and an observation do</span><span class="st">이름 붙은 테스트 2개로 검사</span></span></li>
               <li><i class="cell t"></i><span><span lang="en">entity merge preserves history, so un-merge is possible</span><span class="st">이름 붙은 테스트 2개로 검사</span></span></li>
@@ -486,7 +486,7 @@
             <summary><span class="bar" aria-hidden="true"><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell s"></i><i class="cell s"></i></span><span class="tally">조항 8개: 테스트됨 6개, 구조로 성립 2개</span></summary>
             <ul class="cl">
               <li><i class="cell t"></i><span><span lang="en">identifiers are content-derived, collision-resistant and independent of notation</span><span class="st">이름 붙은 테스트 4개로 검사</span></span></li>
-              <li><i class="cell t"></i><span><span lang="en">an identifier stays resolvable after the thing it names is merged away</span><span class="st">이름 붙은 테스트 1개로 검사</span></span></li>
+              <li><i class="cell t"></i><span><span lang="en">an identifier stays resolvable after the thing it names is merged away</span><span class="st">이름 붙은 테스트 4개로 검사</span></span></li>
               <li><i class="cell t"></i><span><span lang="en">one content counts once even when a re-keying leaves it under two ids</span><span class="st">이름 붙은 테스트 1개로 검사</span></span></li>
               <li><i class="cell t"></i><span><span lang="en">an identity or a signature, once made, verifies under every later build</span><span class="st">이름 붙은 테스트 2개로 검사</span></span></li>
               <li><i class="cell t"></i><span><span lang="en">every entity and observation id the system hands out is a dereferenceable supragnosis:// URI</span><span class="st">이름 붙은 테스트 1개로 검사</span></span></li>
@@ -765,7 +765,7 @@
                 <li><i class="cell t"></i><span><span lang="en">blocking checks are enforced by the fold, and reach the same conclusion on every node</span><span class="st">이름 붙은 테스트 6개로 검사</span></span></li>
                 <li><i class="cell t"></i><span><span lang="en">a merge the fold calls blocked has no commit effect - the grant fold and the state fold agree</span><span class="st">이름 붙은 테스트 1개로 검사</span></span></li>
                 <li><i class="cell t"></i><span><span lang="en">the write surface refuses a proposal the fold could never resolve</span><span class="st">이름 붙은 테스트 3개로 검사</span></span></li>
-                <li><i class="cell t"></i><span><span lang="en">a merged verdict has the commit effect its kind promises</span><span class="st">이름 붙은 테스트 2개로 검사</span></span></li>
+                <li><i class="cell t"></i><span><span lang="en">a merged verdict has the commit effect its kind promises</span><span class="st">이름 붙은 테스트 3개로 검사</span></span></li>
                 <li><i class="cell t"></i><span><span lang="en">a recall verdict is not delegable: a recall merge cast anywhere but the human console decides nothing, and the agent surface refuses to cast one; a rename's merge counts only when the console's Rename act stamps it, and an agent neither opens nor merges one</span><span class="st">이름 붙은 테스트 3개로 검사</span></span></li>
                 <li><i class="cell t"></i><span><span lang="en">no proposal state blocks or delays an observe</span><span class="st">이름 붙은 테스트 1개로 검사</span></span></li>
                 <li><i class="cell t"></i><span><span lang="en">a rejection is not a negation, and no verdict deletes an assertion</span><span class="st">이름 붙은 테스트 3개로 검사</span></span></li>
@@ -833,7 +833,7 @@
               <li><i class="cell t"></i><span><span lang="en">a subsystem that cannot come up leaves the node serving, and says what it disabled</span><span class="st">이름 붙은 테스트 1개로 검사</span></span></li>
               <li><i class="cell t"></i><span><span lang="en">the workaround reaches the operator's own surface, not only a startup log</span><span class="st">이름 붙은 테스트 1개로 검사</span></span></li>
               <li><i class="cell t"></i><span><span lang="en">a workaround narrows without asking only toward sharing less, never toward more</span><span class="st">이름 붙은 테스트 3개로 검사</span></span></li>
-              <li><i class="cell t"></i><span><span lang="en">refusal is reserved for proceeding being worse: a wrong answer, an unauthorized surface, or a configuration other than the one written</span><span class="st">이름 붙은 테스트 4개로 검사</span></span></li>
+              <li><i class="cell t"></i><span><span lang="en">refusal is reserved for proceeding being worse: a wrong answer, an unauthorized surface, or a configuration other than the one written</span><span class="st">이름 붙은 테스트 5개로 검사</span></span></li>
               <li><i class="cell t"></i><span><span lang="en">two conflicting settings resolve by a stated precedence that names what it ignored</span><span class="st">이름 붙은 테스트 1개로 검사</span></span></li>
               <li><i class="cell t"></i><span><span lang="en">a refused maintenance act says why, and is not reported as a storage failure</span><span class="st">이름 붙은 테스트 1개로 검사</span></span></li>
               <li><i class="cell s"></i><span><span lang="en">a workaround applies to the running state and never rewrites the operator's file</span><span class="st">구조로 성립</span></span></li>

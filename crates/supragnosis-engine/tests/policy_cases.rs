@@ -1449,18 +1449,206 @@ fn p23_a_rename_copies_then_marks_and_an_undo_lifts_the_marker() {
     assert_eq!(first.state, "merged");
 }
 
-/// GIVEN a decided rename, WHEN a record lands in the old name later and a proposal opens there,
-/// THEN the rename still reads merged and its marker stays: its conditions read the log before its
-/// verdict, and a later row cannot turn Merged into Blocked (I16).
+/// The renamed name "old" into "new", with one record holding two entities, a type and a proposal.
+fn renamed_old() -> (Arc<InMemoryStore>, Engine, String, String) {
+    let (store, engine) = engine();
+    let row = observe_in(&engine, "old", "Postgres and PostgreSQL", &["Postgres", "PostgreSQL"]);
+    let renamed = engine.rename_workspace("old", "new", &[]).expect("rename");
+    assert_eq!(renamed.state, "merged");
+    (store, engine, row, renamed.proposal)
+}
+
+/// GIVEN a decided rename of "old" into "new", WHEN every workspace is read, THEN "old" is left
+/// out, since each of its rows has its copy in "new": nothing reads twice and nothing is lost, and
+/// the workspace list still names "old" as renamed, with the rename's id (workspace-rename.md D3).
+#[test]
+fn p3_a_renamed_name_leaves_the_unscoped_view_only_with_every_row_copied() {
+    let (_store, engine, row, rename) = renamed_old();
+
+    let graph = engine.graph(None).expect("graph");
+    let mut names: Vec<_> = graph.nodes.iter().map(|n| n.name.clone()).collect();
+    names.sort();
+    assert_eq!(names, ["PostgreSQL", "Postgres"], "each entity once, not once per name");
+    assert!(graph.nodes.iter().all(|n| n.workspace == "new"));
+
+    let hits = engine.search("Postgres", None, 10).expect("search").hits;
+    assert!(!hits.iter().any(|h| h.id == row), "the old row's copy answers, not the row");
+    assert!(!hits.is_empty());
+    assert!(engine.list_proposals(None).expect("list").iter().all(|p| p.workspace != "old"));
+    assert!(engine
+        .observation_log(None, None, None)
+        .expect("log")
+        .iter()
+        .all(|o| o.id != row));
+
+    assert!(engine.workspaces().expect("workspaces").contains(&"old".to_string()));
+    let listed = engine.workspace_list().expect("list");
+    assert!(listed
+        .contains(&serde_json::json!({ "name": "old", "renamed_to": "new", "proposal": rename })));
+    assert!(listed.contains(&serde_json::json!("new")));
+}
+
+/// GIVEN a decided rename of "old" into "new", WHEN a read names "old" or opens an id of it, THEN
+/// it answers from "new" and says so, and the id's answer names its counterpart there (D3).
+#[test]
+fn p14_a_read_naming_a_renamed_name_answers_from_the_new_one() {
+    let (_store, engine, row, rename) = renamed_old();
+
+    let named = engine.resolve_workspace("old").expect("resolve");
+    assert_eq!(named.workspace, "new");
+    assert_eq!(named.renamed, Some(("old".to_string(), rename)));
+    assert_eq!(named.note().as_deref(), Some("old was renamed to new"));
+    assert_eq!(engine.resolve_workspace("new").expect("resolve").note(), None);
+
+    let ids = |ws| {
+        let mut ids: Vec<_> =
+            engine.graph(Some(ws)).expect("graph").nodes.into_iter().map(|n| n.id).collect();
+        ids.sort();
+        ids
+    };
+    assert_eq!(ids("old"), ids("new"));
+    assert_eq!(engine.graph(Some("old")).expect("graph").workspace.as_deref(), Some("new"));
+
+    let copy = engine.counterpart(&row).expect("counterpart").expect("a row of old");
+    assert_eq!((copy.renamed_from.as_str(), copy.workspace.as_str()), ("old", "new"));
+    let copy_id = copy.id.expect("the copy that cites the row");
+    let copied = engine.get_observation(&copy_id).expect("get").expect("the copy");
+    assert!(copied.derived_from.contains(&row));
+    assert!(
+        engine.get_observation(&row).expect("get").is_some(),
+        "the old row stays readable"
+    );
+
+    let old_entity = Entity::make_id("old", "postgres");
+    let entity = engine.counterpart(&old_entity).expect("counterpart").expect("an entity of old");
+    assert_eq!(entity.id, Some(Entity::make_id("new", "postgres")));
+    assert_eq!(engine.counterpart(&Entity::make_id("new", "postgres")).expect("cp"), None);
+}
+
+/// GIVEN a decided rename of "old" into "new", WHEN a write names "old", THEN it is filed in "new"
+/// with the content address it has there (D4).
+#[test]
+fn p14_a_write_naming_a_renamed_name_lands_in_the_new_one() {
+    let (_store, engine, _row, _) = renamed_old();
+    let written = observe_in(&engine, "old", "Redis caches sessions", &["Redis"]);
+    let row = engine.get_observation(&written).expect("get").expect("row");
+    assert_eq!(row.workspace(), "new");
+    assert_eq!(observe_in(&engine, "new", "Redis caches sessions", &["Redis"]), written);
+    assert!(engine.get_entity(&Entity::make_id("new", "redis")).expect("get").is_some());
+
+    engine
+        .define_type(DefineTypeInput {
+            workspace: Some("old".into()),
+            source_ref: None,
+            on_behalf_of: None,
+            defs: vec![TypeDefInput {
+                target: TypeTarget::Entity,
+                name: "Database".into(),
+                description: "a store of records".into(),
+            }],
+        })
+        .expect("define");
+    let types = engine.types(Some("new")).expect("types");
+    assert!(types.iter().any(|t| t.name == "Database" && t.workspace == "new"));
+    assert!(engine.types(None).expect("types").iter().all(|t| t.workspace != "old"));
+
+    let opened = engine
+        .propose(ProposeInput {
+            workspace: Some("old".into()),
+            kind: "entity_merge".into(),
+            targets: vec!["Postgres".into(), "PostgreSQL".into()],
+            into: Some("Postgres".into()),
+            tier: None,
+            rationale: None,
+            affected_types: vec![],
+            source_ref: None,
+            on_behalf_of: None,
+        })
+        .expect("a merge named by name lands in new");
+    let view = engine.get_proposal(None, &opened).expect("get").expect("proposal");
+    assert_eq!(view.workspace, "new");
+    assert!(view.targets.contains(&Entity::make_id("new", "postgres")));
+}
+
+/// GIVEN a decided rename of "old" into "new", WHEN an act names an entity or row id of "old",
+/// at propose or at the console, THEN it is refused with the id to act on in "new", and nothing is
+/// written (D4, P24).
+#[test]
+fn p24_an_act_on_an_id_of_a_renamed_name_is_refused_with_its_counterpart() {
+    let (store, engine, row, _) = renamed_old();
+    let before = every_row(&store);
+    let merge = |ws: &str| ProposeInput {
+        workspace: Some(ws.into()),
+        kind: "entity_merge".into(),
+        targets: vec![Entity::make_id("old", "postgres"), Entity::make_id("old", "postgresql")],
+        into: Some(Entity::make_id("old", "postgres")),
+        tier: None,
+        rationale: None,
+        affected_types: vec![],
+        source_ref: None,
+        on_behalf_of: None,
+    };
+    let counterpart = Entity::make_id("new", "postgres");
+    for refused in [
+        engine.propose(merge("new")),
+        engine.propose_anew(merge("old"), true).map(|p| p.id),
+    ] {
+        let why = refused.expect_err("an act on an old id").to_string();
+        assert!(why.contains(&format!("act on {counterpart} in new")), "{why}");
+        assert!(why.contains("renamed with old"), "{why}");
+    }
+    let promote = ProposeInput {
+        workspace: Some("new".into()),
+        kind: "claim_promotion".into(),
+        targets: vec![row.clone()],
+        into: None,
+        tier: Some("host_signed".into()),
+        rationale: None,
+        affected_types: vec![],
+        source_ref: None,
+        on_behalf_of: None,
+    };
+    let copy = engine.counterpart(&row).expect("cp").and_then(|c| c.id).expect("copy");
+    let why = engine.propose(promote).expect_err("a gate act on an old row").to_string();
+    assert!(why.contains(&format!("act on {copy} in new")), "{why}");
+    assert_eq!(every_row(&store), before, "a refused act writes nothing");
+}
+
+/// GIVEN a node that has read the rename decisions, WHEN a rename another node decided arrives as
+/// a sync apply does, THEN the reproject that follows it makes the rename read here (the cached
+/// marker read is folded again after it).
+#[test]
+fn p23_a_rename_that_arrives_reads_after_the_reproject_that_follows_it() {
+    let (other_store, other) = engine();
+    let (store, engine) = engine();
+    observe_in(&other, "old", "Postgres and PostgreSQL", &["Postgres", "PostgreSQL"]);
+    other.rename_workspace("old", "new", &[]).expect("rename");
+    assert_eq!(engine.resolve_workspace("old").expect("resolve").workspace, "old");
+
+    for row in other_store.all_observations(None).expect("rows") {
+        store.add_observation(row).expect("a row arrives");
+    }
+    engine.reproject(None).expect("reproject");
+    assert_eq!(engine.resolve_workspace("old").expect("resolve").workspace, "new");
+    assert_eq!(engine.renamed_to("old").expect("marker").as_deref(), Some("new"));
+}
+
+/// GIVEN a decided rename, WHEN a record and a proposal another node wrote in the old name later
+/// arrive, THEN the rename still reads merged and its marker stays: its conditions read the log
+/// before its verdict, and a later row cannot turn Merged into Blocked (I16).
 #[test]
 fn p23_a_decided_rename_stays_merged_when_rows_land_in_the_old_name_later() {
-    let (_store, engine) = engine();
+    let (other_store, other) = engine();
+    let (store, engine) = engine();
     observe_in(&engine, "old", "Postgres and PostgreSQL", &["Postgres", "PostgreSQL"]);
     let renamed = engine.rename_workspace("old", "new", &[]).expect("rename");
     assert_eq!(renamed.state, "merged");
 
-    observe_in(&engine, "old", "a record written after the rename", &["Late"]);
-    let merge = engine
+    // This node files a write naming "old" in "new" (workspace-rename.md D4), so the late rows are
+    // another node's, arriving as a sync apply does and projected by the reproject that follows it.
+    observe_in(&other, "old", "Postgres and PostgreSQL", &["Postgres", "PostgreSQL"]);
+    observe_in(&other, "old", "a record written after the rename", &["Late"]);
+    let merge = other
         .propose(ProposeInput {
             workspace: Some("old".into()),
             kind: "entity_merge".into(),
@@ -1473,6 +1661,10 @@ fn p23_a_decided_rename_stays_merged_when_rows_land_in_the_old_name_later() {
             on_behalf_of: None,
         })
         .expect("an open proposal in the old name");
+    for row in other_store.all_observations(Some("old")).expect("rows") {
+        store.add_observation(row).expect("a row arrives");
+    }
+    engine.reproject(None).expect("reproject");
     let state = |id: &str| engine.get_proposal(None, id).expect("get").expect("p").state;
     assert_eq!(state(&merge), "open");
     assert_eq!(state(&renamed.proposal), "merged", "a later row and proposal flip nothing");

@@ -2,11 +2,29 @@
 
 use super::*;
 
+/// A workspace's view read by a name that was renamed says so beside it (workspace-rename.md D3).
+fn said_renamed<T: Serialize>(engine: &Engine, ws: &str, view: &T) -> String {
+    let mut answer = serde_json::to_value(view).unwrap_or_default();
+    if let Some(note) = engine.resolve_workspace(ws).ok().and_then(|n| n.note()) {
+        answer["renamed"] = note.into();
+    }
+    answer.to_string()
+}
+
+/// A row or entity of a renamed name, with its counterpart in the new one (workspace-rename.md D3).
+pub(crate) fn with_counterpart<T: Serialize>(engine: &Engine, id: &str, view: &T) -> String {
+    let mut answer = serde_json::to_value(view).unwrap_or_default();
+    if let Ok(Some(c)) = engine.counterpart(id) {
+        answer["counterpart"] = serde_json::to_value(c).unwrap_or_default();
+    }
+    answer.to_string()
+}
+
 /// One resource read: the URI's content, or the error that stands for it.
 pub(crate) fn read_uri(engine: &Engine, uri: String) -> Result<ReadResourceResult, ErrorData> {
     match parse_resource_uri(&uri) {
         // Workspace list (for discovery) - array of workspace names that hold knowledge.
-        Some(ResourceUri::Workspaces) => match engine.workspaces() {
+        Some(ResourceUri::Workspaces) => match engine.workspace_list() {
             Ok(list) => {
                 Ok(ReadResourceResult::new(vec![ResourceContents::text(to_json(&list), uri)]))
             }
@@ -17,9 +35,10 @@ pub(crate) fn read_uri(engine: &Engine, uri: String) -> Result<ReadResourceResul
         },
         Some(ResourceUri::Graph(ws)) => {
             match engine.graph(Some(ws).filter(|w| !is_all(w))) {
-                Ok(graph) => {
-                    Ok(ReadResourceResult::new(vec![ResourceContents::text(to_json(&graph), uri)]))
-                }
+                Ok(graph) => Ok(ReadResourceResult::new(vec![ResourceContents::text(
+                    said_renamed(engine, ws, &graph),
+                    uri,
+                )])),
                 // A backend failure is surfaced as an internal error, not not_found (absence) - preserving the Principle 5 distinction.
                 Err(e) => Err(ErrorData::internal_error(
                     format!("storage backend failure (not a missing resource): {e}"),
@@ -28,15 +47,18 @@ pub(crate) fn read_uri(engine: &Engine, uri: String) -> Result<ReadResourceResul
             }
         }
         // Co-occurrence second-order structure (Principle 11): the entity sets an observation asserted together, as hyperedges.
-        Some(ResourceUri::Hypergraph(ws)) => match engine
-            .hypergraph(Some(ws).filter(|w| !is_all(w)))
-        {
-            Ok(hg) => Ok(ReadResourceResult::new(vec![ResourceContents::text(to_json(&hg), uri)])),
-            Err(e) => Err(ErrorData::internal_error(
-                format!("storage backend failure (not a missing resource): {e}"),
-                None,
-            )),
-        },
+        Some(ResourceUri::Hypergraph(ws)) => {
+            match engine.hypergraph(Some(ws).filter(|w| !is_all(w))) {
+                Ok(hg) => Ok(ReadResourceResult::new(vec![ResourceContents::text(
+                    said_renamed(engine, ws, &hg),
+                    uri,
+                )])),
+                Err(e) => Err(ErrorData::internal_error(
+                    format!("storage backend failure (not a missing resource): {e}"),
+                    None,
+                )),
+            }
+        }
         // T-Box glossary (Principle 8/11): the workspace's type definitions (entity + relation types + meanings).
         Some(ResourceUri::Types(ws)) => match engine.types(Some(ws).filter(|w| !is_all(w))) {
             Ok(types) => {
@@ -49,9 +71,10 @@ pub(crate) fn read_uri(engine: &Engine, uri: String) -> Result<ReadResourceResul
         },
         // Observation back-reference (Principles 2/14): whoever knows the id can query the substance (raw content/provenance/lineage).
         Some(ResourceUri::Observation(id)) => match engine.get_observation(id) {
-            Ok(Some(obs)) => {
-                Ok(ReadResourceResult::new(vec![ResourceContents::text(to_json(&obs), uri)]))
-            }
+            Ok(Some(obs)) => Ok(ReadResourceResult::new(vec![ResourceContents::text(
+                with_counterpart(engine, id, &obs),
+                uri,
+            )])),
             Ok(None) => Err(unknown_observation(id)),
             Err(e) => Err(ErrorData::internal_error(
                 format!("storage backend failure (not a missing resource): {e}"),
@@ -71,9 +94,10 @@ pub(crate) fn read_uri(engine: &Engine, uri: String) -> Result<ReadResourceResul
             )),
         },
         Some(ResourceUri::Entity(id)) => match engine.get_entity(id) {
-            Ok(Some(view)) => {
-                Ok(ReadResourceResult::new(vec![ResourceContents::text(to_json(&view), uri)]))
-            }
+            Ok(Some(view)) => Ok(ReadResourceResult::new(vec![ResourceContents::text(
+                with_counterpart(engine, id, &view),
+                uri,
+            )])),
             Ok(None) => Err(unknown_entity_resource(id)),
             Err(e) => Err(ErrorData::internal_error(
                 format!("storage backend failure (not a missing resource): {e}"),

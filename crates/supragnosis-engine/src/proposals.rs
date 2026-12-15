@@ -275,8 +275,12 @@ impl Engine {
 
     /// All proposals in the workspace, newest first (opened_at desc, id asc for ties - deterministic).
     pub fn list_proposals(&self, workspace: Option<&str>) -> Result<Vec<ProposalView>, StoreError> {
+        let ws = self.read_scope(workspace)?;
+        let workspace = ws.as_deref();
         let cx = &ReadCtx::default();
         let mut all = self.fold_proposals(workspace, cx)?;
+        let hidden = self.hidden_names(workspace)?;
+        all.retain(|_, p| !hidden.contains(&p.workspace));
         self.label_proposals(&mut all)?;
         self.fill_granted(workspace, &mut all, cx)?;
         let mut v: Vec<ProposalView> = all.into_values().collect();

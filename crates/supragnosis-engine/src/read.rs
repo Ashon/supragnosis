@@ -111,7 +111,8 @@ impl Engine {
         entity: Option<&str>,
         limit: Option<usize>,
     ) -> Result<Vec<ObsSummary>, StoreError> {
-        self.observation_rows(workspace, entity, limit, None, false)
+        let ws = self.read_scope(workspace)?;
+        self.observation_rows(ws.as_deref(), entity, limit, None, false)
     }
 
     /// [`Engine::observation_log`] for the local viewer: each attestation names the app that wrote
@@ -123,7 +124,8 @@ impl Engine {
         entity: Option<&str>,
         limit: Option<usize>,
     ) -> Result<Vec<ObsSummary>, StoreError> {
-        self.observation_rows(workspace, entity, limit, None, true)
+        let ws = self.read_scope(workspace)?;
+        self.observation_rows(ws.as_deref(), entity, limit, None, true)
     }
 
     /// One observation by its id, as [`Engine::observation_log`] answers it in `workspace` (every
@@ -245,8 +247,9 @@ impl Engine {
         let mut out: Vec<ObsSummary> = Vec::new();
         // Each row's attestation keys, in its attestations' order, when the read names apps.
         let mut app_keys: HashMap<String, Vec<String>> = HashMap::new();
+        let hidden = self.hidden_names(workspace)?;
         for obs in self.log(workspace, cx)?.iter() {
-            if only.is_some_and(|o| o != obs.id) {
+            if only.is_some_and(|o| o != obs.id) || hidden.contains(obs.workspace()) {
                 continue;
             }
             let ws = obs.workspace().to_string();

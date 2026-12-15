@@ -2045,3 +2045,58 @@ async fn a_record_hit_says_its_workspace_and_day() {
     client.cancel().await.expect("client shutdown");
     server.await.expect("server task");
 }
+
+/// GIVEN a workspace renamed "old" -> "new", WHEN an agent writes and reads naming "old" and opens
+/// an id of it, THEN each answer names "new" and says "old" was renamed, the id's answer names its
+/// counterpart, and the workspace list keeps "old" as renamed (workspace-rename.md D3, D4).
+#[tokio::test]
+async fn a_renamed_workspace_answers_from_its_new_name() {
+    let engine = Arc::new(Engine::new(Arc::new(InMemoryStore::new()), "test-host", "ws"));
+    let (client, server) = prompt_server(engine.clone()).await;
+    let first = call(
+        &client,
+        "observe",
+        json!({ "content": "Postgres stores orders", "workspace": "old",
+                "entities": [{ "name": "Postgres" }] }),
+    )
+    .await;
+    let row = first["observation_id"].as_str().expect("id").to_string();
+    let rename = engine.rename_workspace("old", "new", &[]).expect("rename").proposal;
+
+    let written = call(
+        &client,
+        "observe",
+        json!({ "content": "Redis caches sessions", "workspace": "old" }),
+    )
+    .await;
+    assert_eq!(written["workspace"], "new", "{written}");
+    assert_eq!(written["renamed"], "old was renamed to new", "{written}");
+
+    let found =
+        call(&client, "search_knowledge", json!({ "query": "Postgres", "workspace": "old" })).await;
+    assert_eq!(found["renamed"], "old was renamed to new", "{found}");
+    assert!(found["hits"].as_array().is_some_and(|h| !h.is_empty()), "{found}");
+
+    let opened = call(&client, "get_entity", json!({ "id": row })).await;
+    assert_eq!(opened["kind"], "observation", "{opened}");
+    assert_eq!(opened["counterpart"]["workspace"], "new", "{opened}");
+    assert_eq!(opened["counterpart"]["renamed_from"], "old", "{opened}");
+    assert!(opened["counterpart"]["id"].is_string(), "{opened}");
+
+    let read = client
+        .read_resource(ReadResourceRequestParams::new("supragnosis://workspaces"))
+        .await
+        .expect("read workspaces resource");
+    let ResourceContents::TextResourceContents { text, .. } = &read.contents[0] else {
+        panic!("text contents")
+    };
+    let list: Value = serde_json::from_str(text).expect("json");
+    assert!(
+        list.as_array().is_some_and(|a| a
+            .contains(&json!({ "name": "old", "renamed_to": "new", "proposal": rename }))
+            && a.contains(&json!("new"))),
+        "{list}"
+    );
+    client.cancel().await.expect("client shutdown");
+    server.await.expect("server task");
+}

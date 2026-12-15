@@ -241,6 +241,7 @@ impl Engine {
         self.store.commit_projected(obs, entities, Vec::new())?;
         self.note_app(app_key.as_deref());
         self.log_epoch.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.renames_moved();
         Ok(id)
     }
 

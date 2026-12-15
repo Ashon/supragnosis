@@ -92,7 +92,7 @@ impl Engine {
     }
 
     pub fn graph(&self, workspace: Option<&str>) -> Result<GraphView, StoreError> {
-        self.graph_in(workspace, &ReadCtx::default())
+        self.graph_in(self.read_scope(workspace)?.as_deref(), &ReadCtx::default())
     }
 
     /// [`Engine::graph`] over an existing read context, so a caller that already loaded the
@@ -102,14 +102,14 @@ impl Engine {
         workspace: Option<&str>,
         cx: &ReadCtx,
     ) -> Result<GraphView, StoreError> {
-        let entities = self.store.all_entities(workspace)?;
+        let entities = self.entities_seen(workspace)?;
         // Ordered by the stable key before anything picks among rows (Principle 16). A merge can
         // fold two relations onto one (from, kind, to), and the survivor carries its own
         // description/tier/confidence - so "which duplicate" is answered by the relation id, not by
         // whichever order the adapter enumerated (InMemory a HashMap, redb a B-tree range).
         // Choosing among duplicates on MERIT would be relation belief resolution, which is deferred
         // with negation semantics (architecture.md Section 14); pinning the tie is not.
-        let mut relations = self.store.all_relations(workspace)?;
+        let mut relations = self.relations_seen(workspace)?;
         relations.sort_by(|a, b| a.id.cmp(&b.id));
         // Apply accepted entity-merges (Principle 15): fold merged-away ids into their canonical, at
         // projection time only - the log keeps both (Principle 3). Deterministic (Principle 16).
@@ -318,7 +318,7 @@ impl Engine {
     /// This view only **generates** candidates/signals - decisions such as merge/promotion/schema definition go through
     /// the existing gates (resolution/proposal/human confirmation). A derived view does not write the canonical record directly (Principle 1/19).
     pub fn hypergraph(&self, workspace: Option<&str>) -> Result<HyperGraphView, StoreError> {
-        self.hypergraph_in(workspace, &ReadCtx::default())
+        self.hypergraph_in(self.read_scope(workspace)?.as_deref(), &ReadCtx::default())
     }
 
     /// [`Engine::hypergraph`] over an existing read context, so a caller that already loaded the
@@ -328,7 +328,7 @@ impl Engine {
         workspace: Option<&str>,
         cx: &ReadCtx,
     ) -> Result<HyperGraphView, StoreError> {
-        let all_entities = self.store.all_entities(workspace)?;
+        let all_entities = self.entities_seen(workspace)?;
         // Gate grants feed the per-observation effective tier (resolution.md Section 3).
         let gates = self.gate_grants(workspace, cx)?;
         // Apply accepted entity-merges (Principle 15), exactly like graph(): membership resolves

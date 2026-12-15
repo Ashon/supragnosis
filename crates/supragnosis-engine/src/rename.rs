@@ -5,7 +5,7 @@ use super::*;
 use crate::review::Verdict;
 
 /// The decided renames of the log, and the markers they leave (docs/workspace-rename.md D1).
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(crate) struct Renames {
     /// Each decided rename by proposal id: its workspace and the HLC of its deciding verdict.
     pub decided: HashMap<String, (String, Hlc)>,
@@ -32,7 +32,10 @@ impl Renames {
 }
 
 /// A rename's blocking checks: the payload alone, so they never change (I13, I16). `into` equal to
-/// the workspace is the undo, which lifts the marker and checks nothing more.
+/// the workspace is the undo, which lifts the marker and checks nothing more. What these accept must
+/// never narrow once a release has shipped them: a rename decided under the wider rule would read
+/// Blocked from then on (I16). #441 refused the names read as all workspaces before any release
+/// held a rename.
 pub(crate) fn rename_payload_checks(
     ws: &str,
     targets: &[String],
@@ -103,14 +106,226 @@ fn marker_failures(
     out
 }
 
+/// A workspace name as reads and writes take it (docs/workspace-rename.md D3, D4): the workspace
+/// they act in, and, when the name given carries a decided rename's marker, that name and the
+/// rename's proposal id.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorkspaceName {
+    pub workspace: String,
+    pub renamed: Option<(String, String)>,
+}
+
+impl WorkspaceName {
+    /// "a was renamed to b", said beside an answer to a read or a write that named a.
+    pub fn note(&self) -> Option<String> {
+        self.renamed
+            .as_ref()
+            .map(|(from, _)| format!("{from} was renamed to {}", self.workspace))
+    }
+}
+
+/// What a row or an entity of a renamed name corresponds to in the new name (D3): the re-keyed copy
+/// that cites the row, or the entity of the same name there. `id` is None when no copy cites it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Counterpart {
+    pub renamed_from: String,
+    pub workspace: String,
+    pub id: Option<String>,
+}
+
 impl Engine {
+    /// Marks the cached rename decisions stale, after a write that can change one: a proposal or a
+    /// verdict, a row citing another (a rename's copy is one), a re-key or migration, and the
+    /// reproject a sync round ends with. Any other local row is later than every verdict in the log,
+    /// so it sits in no decided rename's prefix and is no copy. Called after the write commits, so a
+    /// fold cached under the new epoch has read it.
+    pub(crate) fn renames_moved(&self) {
+        self.rename_epoch.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// The log's rename decisions. A read with no overlay answers from the fold cached at the current
+    /// rename epoch, so the cache never answers from before a local write that can change it. A
+    /// decided rename stays decided on any longer log (I16), so a cache older than a sync apply that
+    /// its reproject has not yet followed can lack a rename decided since, and never reads a decided
+    /// one undecided.
+    pub(crate) fn rename_decisions(&self, cx: &ReadCtx) -> Result<Renames, StoreError> {
+        if cx.overlay.is_some() {
+            return self.rename_fold(cx);
+        }
+        let cache = || self.renames.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let epoch = self.rename_epoch.load(std::sync::atomic::Ordering::SeqCst);
+        if let Some((_, renames)) = cache().as_ref().filter(|(at, _)| *at == epoch) {
+            return Ok(renames.clone());
+        }
+        // Folded without the lock held, so a fold that meets a rename's merge can read it again.
+        let renames = self.rename_fold(cx)?;
+        *cache() = Some((epoch, renames.clone()));
+        Ok(renames)
+    }
+
+    /// The names that carry a decided rename's marker, each with its new name and the rename's id.
+    pub fn renamed_workspaces(&self) -> Result<BTreeMap<String, (String, String)>, StoreError> {
+        Ok(self.rename_decisions(&ReadCtx::default())?.markers)
+    }
+
+    /// The one resolution of a workspace name every surface uses (D3, D4): a name carrying a decided
+    /// rename's marker resolves to its new name, one hop (no chain forms, D5); any other to itself.
+    pub fn resolve_workspace(&self, workspace: &str) -> Result<WorkspaceName, StoreError> {
+        let given = workspace.trim();
+        Ok(match self.rename_decisions(&ReadCtx::default())?.markers.remove(given) {
+            Some((to, id)) => WorkspaceName { workspace: to, renamed: Some((given.into(), id)) },
+            None => WorkspaceName { workspace: workspace.into(), renamed: None },
+        })
+    }
+
+    /// The workspace a write naming `workspace` lands in (D4): its new name when it was renamed, so
+    /// the content address is computed there. The rename act and verdicts do not come through here.
+    pub(crate) fn written_in(&self, workspace: String) -> Result<String, StoreError> {
+        Ok(self.resolve_workspace(&workspace)?.workspace)
+    }
+
+    /// The workspace list as `supragnosis://workspaces` and the viewer give it (D3): each name that
+    /// holds knowledge, and a renamed one as `{name, renamed_to, proposal}`, so nothing is hidden (P3).
+    pub fn workspace_list(&self) -> Result<Vec<serde_json::Value>, StoreError> {
+        let markers = self.renamed_workspaces()?;
+        Ok(self
+            .workspaces()?
+            .into_iter()
+            .map(|w| match markers.get(&w) {
+                Some((to, id)) => serde_json::json!({"name": w, "renamed_to": to, "proposal": id}),
+                None => w.into(),
+            })
+            .collect())
+    }
+
+    /// The scope a read naming `workspace` reads (D3): a renamed name's new one, every workspace
+    /// when None.
+    pub(crate) fn read_scope(&self, workspace: Option<&str>) -> Result<Option<String>, StoreError> {
+        workspace.map(|w| self.resolve_workspace(w).map(|n| n.workspace)).transpose()
+    }
+
+    /// The names an all-workspaces read leaves out (D3): every marked name when `workspace` is None,
+    /// none for a scoped read. Each of their rows has its copy in the new name.
+    pub(crate) fn hidden_names(
+        &self,
+        workspace: Option<&str>,
+    ) -> Result<HashSet<String>, StoreError> {
+        if workspace.is_some() {
+            return Ok(HashSet::new());
+        }
+        Ok(self.renamed_workspaces()?.into_keys().collect())
+    }
+
+    /// The entity rows a read sees: the store's, less a renamed name's in an all-workspaces read.
+    pub(crate) fn entities_seen(&self, workspace: Option<&str>) -> Result<Vec<Entity>, StoreError> {
+        let hidden = self.hidden_names(workspace)?;
+        let mut rows = self.store.all_entities(workspace)?;
+        if !hidden.is_empty() {
+            rows.retain(|e| !e.provenance.iter().any(|p| hidden.contains(&p.workspace)));
+        }
+        Ok(rows)
+    }
+
+    /// The relation rows a read sees, as [`Engine::entities_seen`] reads entities.
+    pub(crate) fn relations_seen(
+        &self,
+        workspace: Option<&str>,
+    ) -> Result<Vec<Relation>, StoreError> {
+        let hidden = self.hidden_names(workspace)?;
+        let mut rows = self.store.all_relations(workspace)?;
+        if !hidden.is_empty() {
+            rows.retain(|r| !hidden.contains(&r.provenance.workspace));
+        }
+        Ok(rows)
+    }
+
+    /// The first `limit` hits that are not of a name in `hidden`, in their order.
+    pub(crate) fn seen_hits(
+        &self,
+        hits: Vec<SearchHit>,
+        hidden: &HashSet<String>,
+        limit: usize,
+    ) -> Result<Vec<SearchHit>, StoreError> {
+        if hidden.is_empty() {
+            return Ok(hits);
+        }
+        let mut kept = Vec::with_capacity(limit);
+        for hit in hits {
+            let gone = match hit.kind {
+                SearchHitKind::Observation => self
+                    .store
+                    .get_observation(&hit.id)?
+                    .is_some_and(|o| hidden.contains(o.workspace())),
+                SearchHitKind::Entity => self
+                    .store
+                    .get_entity(&hit.id)?
+                    .is_some_and(|e| e.provenance.iter().any(|p| hidden.contains(&p.workspace))),
+            };
+            if !gone && kept.len() < limit {
+                kept.push(hit);
+            }
+        }
+        Ok(kept)
+    }
+
+    /// The counterpart in the new name of an observation or entity id of a renamed name (D3), or
+    /// None when the id is neither, or its workspace carries no marker.
+    pub fn counterpart(&self, id: &str) -> Result<Option<Counterpart>, StoreError> {
+        let markers = self.renamed_workspaces()?;
+        if markers.is_empty() {
+            return Ok(None);
+        }
+        if let Some(obs) = self.store.get_observation(id)? {
+            let Some((to, _)) = markers.get(obs.workspace()) else {
+                return Ok(None);
+            };
+            let copy = self
+                .store
+                .all_observations(Some(to))?
+                .into_iter()
+                .find(|o| o.derived_from.iter().any(|d| d == id) && o.content == obs.content);
+            return Ok(Some(Counterpart {
+                renamed_from: obs.workspace().into(),
+                workspace: to.clone(),
+                id: copy.map(|o| o.id),
+            }));
+        }
+        let Some(entity) = self.store.get_entity(id)? else {
+            return Ok(None);
+        };
+        let Some(from) = entity.provenance.first().map(|p| p.workspace.clone()) else {
+            return Ok(None);
+        };
+        Ok(markers.get(&from).map(|(to, _)| Counterpart {
+            id: Some(Entity::make_id(to, &entity.canonical_name)),
+            renamed_from: from,
+            workspace: to.clone(),
+        }))
+    }
+
+    /// Refuses an act that names an id of a renamed name (D4): redirected, it would go nowhere
+    /// visible or read Blocked in the new name, so it says which id to act on there.
+    pub(crate) fn refuse_renamed_ids(&self, targets: &[String]) -> Result<(), ObserveError> {
+        for id in targets {
+            if let Some(c) = self.counterpart(id)? {
+                let on = c.id.map(|cp| format!("act on {cp} in {}", c.workspace));
+                return Err(ObserveError::Invalid(format!(
+                    "{id} was renamed with {} - {}",
+                    c.renamed_from,
+                    on.unwrap_or_else(|| format!("act on its copy in {}", c.workspace))
+                )));
+            }
+        }
+        Ok(())
+    }
+
     /// Every rename the log decides, in the order of its deciding verdict's HLC, and the markers they
     /// leave: a workspace's marker is the `into` of its latest decided rename, none after an undo.
     /// A merge counts when it is stamped and cast at the console in its proposal's workspace, its
     /// payload passes, and for a rename (not an undo) the conditions hold at the log prefix before
     /// the verdict (D1): those read rows, proposals and markers no later event can add to, so a
     /// decided rename never turns back (I16).
-    pub(crate) fn rename_decisions(&self, cx: &ReadCtx) -> Result<Renames, StoreError> {
+    fn rename_fold(&self, cx: &ReadCtx) -> Result<Renames, StoreError> {
         let log = self.log(None, cx)?;
         let mut opened: HashMap<&str, (&str, String, Vec<String>)> = HashMap::new();
         let mut merges: Vec<(Hlc, &str, &str)> = Vec::new();

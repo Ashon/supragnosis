@@ -214,6 +214,16 @@ impl SupragnosisServer {
         ))
     }
 
+    /// A named workspace as reads and writes take it (docs/workspace-rename.md D3, D4): the name the
+    /// answer gives, and what it says when that name was renamed. A store failure leaves the name as
+    /// given; the call that reads or writes it answers that failure.
+    fn named(&self, ws: &str) -> (String, Option<String>) {
+        match self.engine.resolve_workspace(ws) {
+            Ok(n) => (n.workspace.clone(), n.note()),
+            Err(_) => (ws.to_string(), None),
+        }
+    }
+
     /// On this node `*` is the all-workspaces view, and a write is filed in one workspace (design-system.md
     /// Section 29.15); it used to file into a workspace named `*`.
     fn all_is_no_place(&self, tool: &str, ws: &str) -> Option<String> {

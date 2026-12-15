@@ -283,6 +283,11 @@ fn workspace_n_with(
     engine
         .review_proposal(None, g, "merge".into(), None, Some("bob".into()), VerdictSurface::Console)
         .expect("review gate");
+    // The rename decisions are folded from the whole log once and cached until a write that can
+    // change one (workspace-rename.md Section 6 step 2); every read resolves its workspace through
+    // them. Folded here, so each surface below is measured as it costs once the cache holds, and
+    // the cold fold is not counted against the first surface measured.
+    engine.resolve_workspace(WS).expect("rename decisions");
     engine
 }
 
