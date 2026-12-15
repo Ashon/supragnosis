@@ -1529,7 +1529,7 @@ fn p14_a_read_naming_a_renamed_name_answers_from_the_new_one() {
 /// with the content address it has there (D4).
 #[test]
 fn p14_a_write_naming_a_renamed_name_lands_in_the_new_one() {
-    let (_store, engine, _row, _) = renamed_old();
+    let (_store, engine, _row, rename) = renamed_old();
     let written = observe_in(&engine, "old", "Redis caches sessions", &["Redis"]);
     let row = engine.get_observation(&written).expect("get").expect("row");
     assert_eq!(row.workspace(), "new");
@@ -1568,6 +1568,15 @@ fn p14_a_write_naming_a_renamed_name_lands_in_the_new_one() {
     let view = engine.get_proposal(None, &opened).expect("get").expect("proposal");
     assert_eq!(view.workspace, "new");
     assert!(view.targets.contains(&Entity::make_id("new", "postgres")));
+    // Read by the name it was filed under, as the viewer's Review at that scope reads it, and the
+    // old name's own proposals, the rename among them, are still read there.
+    let by_old = engine
+        .get_proposal(Some("old"), &opened)
+        .expect("get")
+        .expect("by the old name");
+    assert_eq!(by_old.workspace, "new");
+    let rename = engine.get_proposal(Some("old"), &rename).expect("get").expect("the rename");
+    assert_eq!((rename.workspace.as_str(), rename.state.as_str()), ("old", "merged"));
 }
 
 /// GIVEN a decided rename of "old" into "new", WHEN an act names an entity or row id of "old",
@@ -1575,7 +1584,7 @@ fn p14_a_write_naming_a_renamed_name_lands_in_the_new_one() {
 /// written (D4, P24).
 #[test]
 fn p24_an_act_on_an_id_of_a_renamed_name_is_refused_with_its_counterpart() {
-    let (store, engine, row, _) = renamed_old();
+    let (store, engine, row, rename) = renamed_old();
     let before = every_row(&store);
     let merge = |ws: &str| ProposeInput {
         workspace: Some(ws.into()),
@@ -1597,10 +1606,10 @@ fn p24_an_act_on_an_id_of_a_renamed_name_is_refused_with_its_counterpart() {
         assert!(why.contains(&format!("act on {counterpart} in new")), "{why}");
         assert!(why.contains("renamed with old"), "{why}");
     }
-    let promote = ProposeInput {
+    let promote = |target: &str| ProposeInput {
         workspace: Some("new".into()),
         kind: "claim_promotion".into(),
-        targets: vec![row.clone()],
+        targets: vec![target.to_string()],
         into: None,
         tier: Some("host_signed".into()),
         rationale: None,
@@ -1609,8 +1618,17 @@ fn p24_an_act_on_an_id_of_a_renamed_name_is_refused_with_its_counterpart() {
         on_behalf_of: None,
     };
     let copy = engine.counterpart(&row).expect("cp").and_then(|c| c.id).expect("copy");
-    let why = engine.propose(promote).expect_err("a gate act on an old row").to_string();
+    let why = engine.propose(promote(&row)).expect_err("a gate act on an old row").to_string();
     assert!(why.contains(&format!("act on {copy} in new")), "{why}");
+    // The rename's own row is a proposal, which is not copied: it stays in "old".
+    let why = engine
+        .propose(promote(&rename))
+        .expect_err("a gate act on the rename's row")
+        .to_string();
+    assert!(
+        why.contains("stays in old, which was renamed to new, and has no copy there"),
+        "{why}"
+    );
     assert_eq!(every_row(&store), before, "a refused act writes nothing");
 }
 

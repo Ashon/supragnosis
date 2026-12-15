@@ -293,8 +293,11 @@ fn brief_digest(
     // Zero counts read as a finding about the project; they are only a workspace nothing has been
     // recorded in yet, which is the state of every first run (docs/onboarding.md Section 7, P5).
     if empty {
-        let others: Vec<String> =
-            engine.workspaces()?.into_iter().filter(|w| Some(w.as_str()) != ws).collect();
+        let others: Vec<String> = engine
+            .live_workspaces()?
+            .into_iter()
+            .filter(|w| Some(w.as_str()) != ws)
+            .collect();
         digest["empty"] = json!(format!(
             "this workspace holds nothing yet - not a finding about the project. It fills as work \
              happens: record each decision when it is made, with its reason (observe). {}",

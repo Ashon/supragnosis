@@ -405,6 +405,14 @@ impl Engine {
         workspace: Option<&str>,
         id: &str,
     ) -> Result<Option<ProposalView>, StoreError> {
+        self.or_in_new_name(workspace, |ws| self.proposal_in(ws, id))
+    }
+
+    fn proposal_in(
+        &self,
+        workspace: Option<&str>,
+        id: &str,
+    ) -> Result<Option<ProposalView>, StoreError> {
         // Under All a proposal is read where it lives, so its diff and checks are its workspace's
         // (design-system.md Section 29.15).
         if workspace.is_none() {

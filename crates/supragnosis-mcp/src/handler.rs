@@ -242,7 +242,7 @@ impl ServerHandler for SupragnosisServer {
     ) -> impl Future<Output = Result<ListResourcesResult, ErrorData>> + Send + '_ {
         let ws_list = Resource::new("supragnosis://workspaces", "Workspace list")
             .with_description(
-                "Sorted list of workspace names that hold knowledge. Entry point for discovering which workspaces exist; read one through the supragnosis://workspace/{workspace}/... templates.",
+                "Sorted list of workspace names that hold knowledge; a renamed one is {name, renamed_to, proposal}. Entry point for discovering which workspaces exist; read one through the supragnosis://workspace/{workspace}/... templates.",
             )
             .with_mime_type("application/json");
         // Same cache hints as list_tools, and here `ttl_ms = 0` is not merely harmless but
