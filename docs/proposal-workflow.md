@@ -147,6 +147,11 @@ stateDiagram-v2
     Open --> Merged: valid merge exists
     Open --> Rejected: no valid merge (provisional)
     Rejected --> Merged: late valid merge (I16 monotonic)
+    Open --> Blocked: merge whose blocking check fails
+    Blocked --> Merged: the check passes (I16 monotonic)
+    Blocked --> Rejected: a valid reject
+    Blocked --> Withdrawn: proposal_withdrawn
+    Withdrawn --> Merged: a blocked merge's check passes (I16)
     Draft --> [*]: discard (unpublished)
     Open --> Withdrawn: proposal_withdrawn
     Stale --> Withdrawn: proposal_withdrawn
@@ -175,6 +180,8 @@ Transition rules:
 | Rejected -> Merged | a late-arriving valid merge | monotonic promotion - reject is provisional, not final (I16) |
 | After Merged | a reversal via a **new proposal** (demotion) | promotion is immutable (I6, I16) |
 | Permanent finality of Rejected | only proposal_withdrawn closes the provisional conclusion | cannot be closed by a wall clock (I4) |
+| Open -> Blocked | a merge verdict exists and a blocking check fails | the verdict stays in the log; it is not a valid merge (7.1 (b)) |
+| Blocked -> Rejected / Withdrawn | a valid reject, or proposal_withdrawn | provisional while the merge verdict stands: once the check passes it is Merged, as I16 decides a merge concurrent with a reject or a withdrawal |
 
 Note - the logical status of Stale: Stale is not a state made by an event but
 **a computed result of the fold** ("is there an observation in the touched set after this
@@ -195,7 +202,10 @@ recomputed at merge time** - this blocks auto-merge misrouting (Section 9) cause
 underestimation while not inducing livelock.
 
 [impl] Status (M3.5 as shipped): the fold computes open / merged / blocked / withdrawn /
-rejected. The base-frontier machinery of this section is NOT in it: a proposal does not
+rejected, in that precedence after merged: a withdrawal on a blocked merge reads withdrawn, and a
+reject on one reads rejected. *(Revised 2026-12-15, audit bundle A: a withdrawal on a blocked merge
+read blocked before, so it was taken and did nothing.)* `review` refuses a reject or a withdrawal
+on a merged or withdrawn proposal, saying why, since it would change nothing (P21, P24). The base-frontier machinery of this section is NOT in it: a proposal does not
 pin its base at open (I7), Stale is never computed, and a verdict is not bound to a base
 (I12). Of 7.1's validity conditions the fold checks only (b) - the blocking gate,
 recomputed per I13 - so a merge verdict cast after a withdrawal still folds to merged:
@@ -423,7 +433,10 @@ function of the log set alone (I2).
   registry carries it under I9 as owed. *(Added 2026-10-22, from the audit of that day: the
   rule was stated here and tracked nowhere.)* Since `review` refuses a merge on a withdrawn
   proposal (Section 4 [impl]), a withdrawal by someone other than the proposer also blocks a
-  merge on this node's write path; the solo assumption carries that until I9.
+  merge on this node's write path; the solo assumption carries that until I9. The agent surface
+  refuses to withdraw a proposal whose opening carries the console's mark, since the person opened
+  it, so an agent cannot close the person's identity act for good (Section 10 [impl]). *(Added
+  2026-12-15, audit bundle A.)*
 - **Reversal** = undoing a promotion is always a new proposal (demotion). **Merged is an
   absorbing state and thus immutable** (I16). But Rejected is provisional, so a
   late-arriving valid merge raises the conclusion to Merged even without a new proposal -

@@ -45,7 +45,7 @@ pub use usage::*;
 /// Whether a workspace argument names every workspace: `*`, `all` or nothing (design-system.md
 /// Section 29.15).
 fn is_all(ws: &str) -> bool {
-    matches!(ws.trim(), "" | "*" | "all")
+    supragnosis_core::names_all_workspaces(ws)
 }
 
 /// One workspace's answer in a sync over several, naming its workspace when the answer does not: a

@@ -4486,6 +4486,19 @@ const REGISTRY: &[(u8, &str, &[Clause])] = &[
           Evidence::Scenario(&[
             "p23_the_agent_surface_refuses_an_entity_merge_or_split_and_the_console_still_merges",
           ])),
+        // A rename's payload check never changes once a rename is decided (I16), so the names every
+        // surface reads as all workspaces are refused there, and by the re-key and the migration.
+        c("a name every surface reads as all workspaces is no rename's new name and no copy's target",
+          Evidence::Scenario(&["p23_a_name_every_surface_reads_as_all_is_no_rename_or_copy_target"])),
+        c("a reject or a withdrawal that would change nothing is refused with the reason, and a \
+           withdrawal closes a blocked merge until its check passes",
+          Evidence::Scenario(&[
+            "p23_a_reject_or_withdrawal_that_changes_nothing_is_refused_and_one_closes_a_blocked_merge",
+          ])),
+        c("the agent surface refuses to withdraw a proposal the person opened at the console",
+          Evidence::Scenario(&[
+            "p23_the_agent_surface_does_not_withdraw_a_proposal_the_person_opened",
+          ])),
     ]),
     (24, "Operational Posture", &[
         c("a subsystem that cannot come up leaves the node serving, and says what it disabled",
@@ -4520,6 +4533,8 @@ const REGISTRY: &[(u8, &str, &[Clause])] = &[
         )),
         c("two conflicting settings resolve by a stated precedence that names what it ignored",
           Evidence::Scenario(&["config_parses_and_rejects_typos"])),
+        c("a refused maintenance act says why, and is not reported as a storage failure",
+          Evidence::Scenario(&["p24_a_refused_copy_says_why_and_is_not_a_storage_failure"])),
     ]),
 ];
 
@@ -4565,14 +4580,14 @@ const BULLETS: &[(u8, &[&[u8]])] = &[
             &[],
             &[5, 8, 12, 13],
             &[1],
-            &[1, 3, 4, 7, 15],
+            &[1, 3, 4, 7, 15, 17, 18],
             &[2, 6, 9],
             &[14],
-            &[10, 16],
+            &[10, 16, 19],
             &[11],
         ],
     ),
-    (24, &[&[], &[1, 2], &[4], &[3], &[5], &[6]]),
+    (24, &[&[], &[1, 2], &[4, 7], &[3], &[5], &[6]]),
 ];
 
 /// The Enforcement bullets `docs/principles.md` declares, counted per principle: top-level items

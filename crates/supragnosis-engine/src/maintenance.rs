@@ -123,32 +123,33 @@ impl Engine {
         from: &str,
         to: &str,
         dry_run: bool,
-    ) -> Result<RekeyReport, StoreError> {
+    ) -> Result<RekeyReport, ObserveError> {
         let (from, to) = (from.trim(), to.trim());
         if from.is_empty() || to.is_empty() {
-            return Err(StoreError::Backend("both workspaces must be named".into()));
+            return Err(ObserveError::Invalid("both workspaces must be named".into()));
         }
         if from == to {
-            return Err(StoreError::Backend(format!(
+            return Err(ObserveError::Invalid(format!(
                 "source and target are the same workspace ('{from}') - nothing to re-key"
             )));
         }
+        refuse_all_workspaces(to, "copied into")?;
         let _guard = self.write_guard.lock().unwrap_or_else(|e| e.into_inner());
         self.refuse_marked(to, "copied into")?;
-        self.rekey_locked(from, to, dry_run)
+        Ok(self.rekey_locked(from, to, dry_run)?)
     }
 
     /// Refuses an act that would add rows to a name a decided rename renamed, marked or undone: a
     /// re-key or a migration carries its source's attestations, so its rows order before the
     /// rename's verdict, inside the prefix its conditions read, and the decided rename would turn
     /// back (docs/workspace-rename.md D1, D5; I16).
-    pub(crate) fn refuse_marked(&self, workspace: &str, act: &str) -> Result<(), StoreError> {
+    pub(crate) fn refuse_marked(&self, workspace: &str, act: &str) -> Result<(), ObserveError> {
         let renames = self.rename_decisions(&ReadCtx::default())?;
         match (renames.copy_refusal(workspace), renames.markers.get(workspace)) {
-            (Some(why), Some((to, _))) => Err(StoreError::Backend(format!(
+            (Some(why), Some((to, _))) => Err(ObserveError::Invalid(format!(
                 "{why}, and nothing is {act} a renamed name - name {to} instead"
             ))),
-            (Some(why), None) => Err(StoreError::Backend(format!(
+            (Some(why), None) => Err(ObserveError::Invalid(format!(
                 "{why}, and nothing is {act} a name a decided rename renamed: its rows would \
                  order before that rename's verdict and turn it back"
             ))),
@@ -216,7 +217,8 @@ impl Engine {
     /// attestation is carried, the sync stamp drops because it signs the old id, and the tier is
     /// clamped to the pre-strip evaluation and to a merged demotion's grant. Proposal rows are
     /// left as they are - see [`MigrateReport::skipped_proposal_events`]. Idempotent.
-    pub fn migrate_legacy_ids(&self, workspace: &str) -> Result<MigrateReport, StoreError> {
+    pub fn migrate_legacy_ids(&self, workspace: &str) -> Result<MigrateReport, ObserveError> {
+        refuse_all_workspaces(workspace, "migrated in")?;
         let _guard = self.write_guard.lock().unwrap_or_else(|e| e.into_inner());
         self.refuse_marked(workspace, "migrated in")?;
         // A gate proposal names its target by the legacy id, which the successor does not carry,
@@ -527,4 +529,16 @@ impl Engine {
     pub fn store(&self) -> Arc<dyn AssertionStore> {
         self.store.clone()
     }
+}
+
+/// Refuses a copy into a name every surface reads as all workspaces ([`supragnosis_core::ALL_WORKSPACES`]): its rows
+/// would sit in a workspace no surface can open on its own (design-system.md Section 29.15).
+fn refuse_all_workspaces(workspace: &str, act: &str) -> Result<(), ObserveError> {
+    if !supragnosis_core::names_all_workspaces(workspace) {
+        return Ok(());
+    }
+    Err(ObserveError::Invalid(format!(
+        "nothing is {act} '{workspace}': every surface reads it as all workspaces, not as one - \
+         name a workspace"
+    )))
 }

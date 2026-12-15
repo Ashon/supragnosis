@@ -51,3 +51,13 @@ pub fn now_millis() -> Timestamp {
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0)
 }
+
+/// The workspace arguments every surface reads as the all-workspaces view, not as a workspace:
+/// nothing, `*` and `all` (design-system.md Section 29.15). No write lands in one by that name, so
+/// none of them is a rename's new name or a copy's target (docs/workspace-rename.md D5).
+pub const ALL_WORKSPACES: [&str; 3] = ["", "*", "all"];
+
+/// Whether `ws`, trimmed, is one of [`ALL_WORKSPACES`].
+pub fn names_all_workspaces(ws: &str) -> bool {
+    ALL_WORKSPACES.contains(&ws.trim())
+}

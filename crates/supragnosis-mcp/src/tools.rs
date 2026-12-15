@@ -5,7 +5,7 @@ use super::*;
 #[tool_router(vis = "pub(crate)")]
 impl SupragnosisServer {
     #[tool(
-        description = "Ingest a knowledge fragment - how anything new enters the graph. Stores it as an immutable observation (the source of truth: superseded later, never edited or deleted) and links the entities and relations you extracted alongside it into the ontology. Use it as facts, decisions and the reasons behind them come up, and name what the fragment is about in `entities` (and how those relate in `relations`): a record with none is found by its words alone and does not appear on the map; to reshape knowledge that is already stored - merging duplicates, changing trust, retracting - use `propose` instead. Returns the observation id, the linked entity/relation ids and the workspace written to; a write that makes a new workspace adds a note naming the ones that hold knowledge."
+        description = "Ingest a knowledge fragment - how anything new is recorded. Stores it as an immutable observation (the source of truth: superseded later, never edited or deleted) and links the entities and relations you extracted alongside it into the ontology. Use it as facts, decisions and the reasons behind them come up, and name what the fragment is about in `entities` (and how those relate in `relations`): a record with none is found by its words alone and does not appear on the map; to reshape knowledge that is already stored - merging duplicates, changing trust, retracting - use `propose` instead. Returns the observation id, the linked entity/relation ids and the workspace written to; a write that makes a new workspace adds a note naming the ones that hold knowledge."
     )]
     async fn observe(&self, Parameters(req): Parameters<ObserveRequest>) -> String {
         if let Some(why) = self.all_is_no_place("observe", &req.workspace) {
@@ -142,8 +142,9 @@ impl SupragnosisServer {
         if !matches!(scope, "local" | "remote" | "both") {
             return err_json(&format!("unknown scope {scope:?} - use local, remote or both"));
         }
-        // Federated retrieval (scope remote/both): query the configured sync servers' ontologies -
-        // local state can lag the remote store, so a local miss may just mean "not synced yet".
+        // Federated retrieval (scope remote/both) asks the configured sync servers' ontologies. It is
+        // frozen (remote-server.md Section 13): kept as it is, built no further, and not advice to
+        // reach for when a local search misses.
         let mut remote_results: Vec<serde_json::Value> = Vec::new();
         if scope == "remote" || scope == "both" {
             match &self.sync {
@@ -473,7 +474,7 @@ impl SupragnosisServer {
     }
 
     #[tool(
-        description = "Open a proposal to change the canon - the one path by which anything enters shared knowledge. Use it to reshape what is already there rather than to add: entity_merge and entity_split for identity, claim_promotion and claim_demotion for trust, tbox_change for the type vocabulary, recall for retracting a contaminated derivation tree - those two have no commit effect yet, so neither can be merged until it has one. A workspace_rename is the person's Rename in the Supragnosis app, and is not opened here. To state something new, use `observe` instead. A proposal is itself an observation and changes nothing until `review` accepts it; `get_proposal` shows where it stands, and `kind` describes what each one does and which arguments it needs. Returns the proposal id, the workspace, its state and found - true when an identical proposal was already there, since a proposal is its content - with a note saying what is left."
+        description = "Open a proposal to change the canon - the one path by which anything enters it. Use it to reshape what is already there rather than to add: entity_merge and entity_split for identity, claim_promotion and claim_demotion for trust, tbox_change for the type vocabulary, recall for retracting a contaminated derivation tree - those two have no commit effect yet, so neither can be merged until it has one. A workspace_rename is the person's Rename in the Supragnosis app, and is not opened here. To state something new, use `observe` instead. A proposal is itself an observation and changes nothing until `review` accepts it; `get_proposal` shows where it stands, and `kind` describes what each one does and which arguments it needs. Returns the proposal id, the workspace, its state and found - true when an identical proposal was already there, since a proposal is its content - with a note saying what is left."
     )]
     async fn propose(&self, Parameters(req): Parameters<ProposeRequest>) -> String {
         if let Some(why) = self.all_is_no_place("propose", &req.workspace) {
@@ -540,7 +541,7 @@ impl SupragnosisServer {
     }
 
     #[tool(
-        description = "Cast a verdict on a proposal. decision is merge (accept), reject, comment, or withdraw. Use comment to add evidence or a recommendation and reject to set a proposal aside; withdraw takes back one you opened, for good: a merge on a withdrawn proposal is refused. Leave merges to the person, who decides them on the Review page of the Supragnosis app: a merge on an entity_merge, entity_split or workspace_rename is refused here. A claim_promotion merged through this agent surface grants at most host_signed - promotion to human_confirmed is the person's own act in the Supragnosis app: never cast it yourself, by this tool or any other way. A merge on a recall is refused here for the same reason, and a merge on a tbox_change or a recall is refused on every surface while the kind has no commit effect; comment, reject and withdraw are accepted. Returns the recorded observation id and the workspace it was filed in, the proposal's own."
+        description = "Cast a verdict on a proposal. decision is merge (accept), reject, comment, or withdraw. Use comment to add evidence or a recommendation and reject to set a proposal aside; withdraw takes back one you opened, for good: a merge on a withdrawn proposal is refused, and so is a withdraw of one the person opened in the app. A reject or withdraw on a merged or withdrawn proposal is refused, since it changes nothing. Entity identity and renames are the person's to merge, on the Review page of the Supragnosis app: a merge on an entity_merge, entity_split or workspace_rename is refused here, while a claim_promotion or claim_demotion may be merged. A claim_promotion merged through this agent surface grants at most host_signed - promotion to human_confirmed is the person's own act in the Supragnosis app: never cast it yourself, by this tool or any other way. A merge on a recall is refused here for the same reason, and a merge on a tbox_change or a recall is refused on every surface while the kind has no commit effect; comment, reject and withdraw are accepted. Returns the recorded observation id and the workspace it was filed in, the proposal's own."
     )]
     async fn review(&self, Parameters(req): Parameters<ReviewRequest>) -> String {
         let engine = self.engine.clone();

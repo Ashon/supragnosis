@@ -153,7 +153,7 @@ fn scope(ws: Option<&str>) -> Option<String> {
 }
 
 fn is_all(w: &str) -> bool {
-    matches!(w, "" | "*" | "all")
+    supragnosis_core::names_all_workspaces(w)
 }
 
 /// The `brief` digest: what the workspace is about, what is contested, what is weakly supported,

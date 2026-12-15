@@ -18,7 +18,7 @@ pub(crate) fn write_workspace(raw: Option<String>) -> Option<String> {
 
 /// Whether a workspace parameter names the all-workspaces view rather than a workspace.
 fn is_all(ws: &str) -> bool {
-    matches!(ws.trim(), "" | "*" | "all")
+    supragnosis_engine::names_all_workspaces(ws)
 }
 
 /// A storage failure while deciding where an act is filed: a 500, never a decision to file in the
