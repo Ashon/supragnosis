@@ -4490,10 +4490,10 @@ const REGISTRY: &[(u8, &str, &[Clause])] = &[
         // surface reads as all workspaces are refused there, and by the re-key and the migration.
         c("a name every surface reads as all workspaces is no rename's new name and no copy's target",
           Evidence::Scenario(&["p23_a_name_every_surface_reads_as_all_is_no_rename_or_copy_target"])),
-        c("a reject or a withdrawal that would change nothing is refused with the reason, and a \
-           withdrawal closes a blocked merge until its check passes",
+        c("a reject or a withdrawal that would change nothing is refused with the reason, and so \
+           is a withdrawal of a blocked merge, which could not close it",
           Evidence::Scenario(&[
-            "p23_a_reject_or_withdrawal_that_changes_nothing_is_refused_and_one_closes_a_blocked_merge",
+            "p23_a_reject_or_withdrawal_that_changes_or_closes_nothing_is_refused",
           ])),
         c("the agent surface refuses to withdraw a proposal the person opened at the console",
           Evidence::Scenario(&[

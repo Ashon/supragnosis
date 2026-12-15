@@ -531,14 +531,21 @@ impl Engine {
     }
 }
 
-/// Refuses a copy into a name every surface reads as all workspaces ([`supragnosis_core::ALL_WORKSPACES`]): its rows
-/// would sit in a workspace no surface can open on its own (design-system.md Section 29.15).
+/// Refuses a copy into a name every surface reads as all workspaces
+/// ([`supragnosis_core::ALL_WORKSPACES`]): its rows would sit in a workspace no surface can open on
+/// its own (design-system.md Section 29.15). A store an earlier build let hold one keeps its rows,
+/// and a re-key out of it is the way to a named workspace.
 fn refuse_all_workspaces(workspace: &str, act: &str) -> Result<(), ObserveError> {
     if !supragnosis_core::names_all_workspaces(workspace) {
         return Ok(());
     }
+    let instead = if act == "copied into" {
+        "name a workspace"
+    } else {
+        "re-key it into a named workspace first"
+    };
     Err(ObserveError::Invalid(format!(
         "nothing is {act} '{workspace}': every surface reads it as all workspaces, not as one - \
-         name a workspace"
+         {instead}"
     )))
 }

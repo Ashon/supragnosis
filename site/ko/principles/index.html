@@ -54,7 +54,7 @@
       <h1>공유 메모리가 정직함을 지키는 방법.</h1>
       <p class="sub">스물네 가지 원칙이 supragnosis가 무엇을 보관하고, 믿고, 공유하고, 거부할지 정합니다. 원칙마다 조항으로 나뉘고, 각 조항은 그것을 지키는 테스트나 구조를 밝히거나, 남은 과제라고 밝힙니다. 남은 과제란 코드가 아직 보장하지 않는다는 뜻입니다.</p>
       <!-- registry:count -->
-      <p class="p-count">조항 <b>115</b>개: 이름 붙은 테스트로 검사 <b>81</b>개, 구조로 성립 <b>8</b>개, 남은 과제 <b>26</b>개. <a href="#how-held">각 조항을 지키는 방법</a></p>
+      <p class="p-count">조항 <b>119</b>개: 이름 붙은 테스트로 검사 <b>85</b>개, 구조로 성립 <b>8</b>개, 남은 과제 <b>26</b>개. <a href="#how-held">각 조항을 지키는 방법</a></p>
       <!-- /registry:count -->
     </section>
 
@@ -747,7 +747,7 @@
           <p class="thesis">쓰기는 자유롭습니다. 신뢰는 판정이 줍니다.</p>
         </div>
         <!-- registry:chapter:5 -->
-        <div class="mini" aria-hidden="true"><span><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell p"></i><i class="cell o"></i><i class="cell o"></i><i class="cell o"></i><i class="cell o"></i></span></div>
+        <div class="mini" aria-hidden="true"><span><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell p"></i><i class="cell o"></i><i class="cell o"></i><i class="cell o"></i><i class="cell o"></i></span></div>
         <!-- /registry:chapter:5 -->
       </header>
       <div class="prs">
@@ -758,7 +758,7 @@
             <p class="why">자유로운 쓰기와 신중한 승격은 서로 반대로 당깁니다. 관문을 승격에만 두면 둘 다 지킬 수 있습니다.</p>
             <!-- registry:clauses:23 -->
             <details class="clauses">
-              <summary><span class="bar" aria-hidden="true"><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell p"></i><i class="cell o"></i><i class="cell o"></i><i class="cell o"></i><i class="cell o"></i></span><span class="tally">조항 16개: 테스트됨 11개, 남은 과제 5개</span></summary>
+              <summary><span class="bar" aria-hidden="true"><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell p"></i><i class="cell o"></i><i class="cell o"></i><i class="cell o"></i><i class="cell o"></i></span><span class="tally">조항 19개: 테스트됨 14개, 남은 과제 5개</span></summary>
               <ul class="cl">
                 <li><i class="cell t"></i><span><span lang="en">a proposal is itself an observation, and its state is a deterministic fold with merge absorbing</span><span class="st">이름 붙은 테스트 2개로 검사</span></span></li>
                 <li><i class="cell t"></i><span><span lang="en">no merge without a diff: what a verdict would overturn is computed before it is cast</span><span class="st">이름 붙은 테스트 3개로 검사</span></span></li>
@@ -771,6 +771,9 @@
                 <li><i class="cell t"></i><span><span lang="en">a rejection is not a negation, and no verdict deletes an assertion</span><span class="st">이름 붙은 테스트 3개로 검사</span></span></li>
                 <li><i class="cell t"></i><span><span lang="en">the review surface refuses a merge on a withdrawn proposal, and a rejected one still takes a late merge</span><span class="st">이름 붙은 테스트 1개로 검사</span></span></li>
                 <li><i class="cell t"></i><span><span lang="en">the agent surface refuses to merge an entity_merge or an entity_split, and the person's console merge still commits it</span><span class="st">이름 붙은 테스트 1개로 검사</span></span></li>
+                <li><i class="cell t"></i><span><span lang="en">a name every surface reads as all workspaces is no rename's new name and no copy's target</span><span class="st">이름 붙은 테스트 1개로 검사</span></span></li>
+                <li><i class="cell t"></i><span><span lang="en">a reject or a withdrawal that would change nothing is refused with the reason, and so is a withdrawal of a blocked merge, which could not close it</span><span class="st">이름 붙은 테스트 1개로 검사</span></span></li>
+                <li><i class="cell t"></i><span><span lang="en">the agent surface refuses to withdraw a proposal the person opened at the console</span><span class="st">이름 붙은 테스트 1개로 검사</span></span></li>
                 <li><i class="cell p"></i><span><span lang="en">self-attestation is computed from the proposer and reviewer</span><span class="st">남은 과제, 오늘의 동작을 테스트 1개가 고정</span></span></li>
                 <li><i class="cell o"></i><span><span lang="en">a reviewer is shown the informative checks - blast radius and the payload's trust profile</span><span class="st">남은 과제</span></span></li>
                 <li><i class="cell o"></i><span><span lang="en">every proposal kind the surface accepts has a commit effect</span><span class="st">남은 과제</span></span></li>
@@ -806,7 +809,7 @@
           <p class="thesis">계속 서비스하고, 무엇이 꺼졌는지 말하고, 서비스하면 오해를 낳을 때만 거부합니다.</p>
         </div>
         <!-- registry:chapter:6 -->
-        <div class="mini" aria-hidden="true"><span><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell s"></i></span></div>
+        <div class="mini" aria-hidden="true"><span><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell s"></i></span></div>
         <!-- /registry:chapter:6 -->
       </header>
       <div class="prs">
@@ -825,13 +828,14 @@
           </figure>
           <!-- registry:clauses:24 -->
           <details class="clauses">
-            <summary><span class="bar" aria-hidden="true"><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell s"></i></span><span class="tally">조항 6개: 테스트됨 5개, 구조로 성립 1개</span></summary>
+            <summary><span class="bar" aria-hidden="true"><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell t"></i><i class="cell s"></i></span><span class="tally">조항 7개: 테스트됨 6개, 구조로 성립 1개</span></summary>
             <ul class="cl">
               <li><i class="cell t"></i><span><span lang="en">a subsystem that cannot come up leaves the node serving, and says what it disabled</span><span class="st">이름 붙은 테스트 1개로 검사</span></span></li>
               <li><i class="cell t"></i><span><span lang="en">the workaround reaches the operator's own surface, not only a startup log</span><span class="st">이름 붙은 테스트 1개로 검사</span></span></li>
               <li><i class="cell t"></i><span><span lang="en">a workaround narrows without asking only toward sharing less, never toward more</span><span class="st">이름 붙은 테스트 3개로 검사</span></span></li>
               <li><i class="cell t"></i><span><span lang="en">refusal is reserved for proceeding being worse: a wrong answer, an unauthorized surface, or a configuration other than the one written</span><span class="st">이름 붙은 테스트 4개로 검사</span></span></li>
               <li><i class="cell t"></i><span><span lang="en">two conflicting settings resolve by a stated precedence that names what it ignored</span><span class="st">이름 붙은 테스트 1개로 검사</span></span></li>
+              <li><i class="cell t"></i><span><span lang="en">a refused maintenance act says why, and is not reported as a storage failure</span><span class="st">이름 붙은 테스트 1개로 검사</span></span></li>
               <li><i class="cell s"></i><span><span lang="en">a workaround applies to the running state and never rewrites the operator's file</span><span class="st">구조로 성립</span></span></li>
             </ul>
           </details>
@@ -906,10 +910,10 @@
               <a class="col" href="#p22" data-p="22" aria-label="P22, 조항 3개: 테스트됨 3개"><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span></a>
             </div>
             <div class="grp" data-n="1">
-              <a class="col" href="#p23" data-p="23" aria-label="P23, 조항 16개: 테스트됨 11개, 남은 과제 5개"><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell p"></span><span class="cell o"></span><span class="cell o"></span><span class="cell o"></span><span class="cell o"></span></a>
+              <a class="col" href="#p23" data-p="23" aria-label="P23, 조항 19개: 테스트됨 14개, 남은 과제 5개"><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell p"></span><span class="cell o"></span><span class="cell o"></span><span class="cell o"></span><span class="cell o"></span></a>
             </div>
             <div class="grp" data-n="1">
-              <a class="col" href="#p24" data-p="24" aria-label="P24, 조항 6개: 테스트됨 5개, 구조로 성립 1개"><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell s"></span></a>
+              <a class="col" href="#p24" data-p="24" aria-label="P24, 조항 7개: 테스트됨 6개, 구조로 성립 1개"><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell t"></span><span class="cell s"></span></a>
             </div>
           </div>
           <div class="labs" aria-hidden="true">
@@ -929,7 +933,7 @@
             <div class="grp" data-n="1"><span>6</span></div>
           </div>
         </div>
-        <p class="count">원칙 <b>24</b>개의 조항 <b>115</b>개: 이름 붙은 테스트로 검사 <b>81</b>개, 구조로 성립 <b>8</b>개, 남은 과제 <b>26</b>개. 열 하나가 원칙 하나이고 블록 하나가 그 조항 하나이며, 커버리지 레지스트리에서 그대로 옮겨 적었습니다.</p>
+        <p class="count">원칙 <b>24</b>개의 조항 <b>119</b>개: 이름 붙은 테스트로 검사 <b>85</b>개, 구조로 성립 <b>8</b>개, 남은 과제 <b>26</b>개. 열 하나가 원칙 하나이고 블록 하나가 그 조항 하나이며, 커버리지 레지스트리에서 그대로 옮겨 적었습니다.</p>
         <ul class="legend"><li><i class="cell t"></i>이름 붙은 테스트로 검사</li><li><i class="cell s"></i>구조로 성립</li><li><i class="cell p"></i>남은 과제, 오늘의 동작 고정</li><li><i class="cell o"></i>남은 과제</li></ul>
         <!-- /registry:ledger -->
         <dl class="gloss">

@@ -252,12 +252,6 @@ impl Engine {
                 view.merge_cast = t.merge;
                 view.state = if t.merge && !blocked.contains(id) {
                     "merged"
-                } else if t.withdraw {
-                    // A withdrawal closes a proposal whose merge is blocked as it closes one with
-                    // none: the blocked merge is not a valid merge (7.1). Once its check passes the
-                    // merge is valid and the arm above reads Merged, as I16 decides a merge
-                    // concurrent with a withdrawal.
-                    "withdrawn"
                 } else if t.merge && t.reject {
                     // A blocked merge is not a valid merge, so a valid reject concludes Rejected
                     // (proposal-workflow.md Section 7.1). Once the check passes the merge is valid,
@@ -266,6 +260,8 @@ impl Engine {
                 } else if t.merge {
                     // The verdict is recorded and stays in the log; what it does not do is commit.
                     "blocked"
+                } else if t.withdraw {
+                    "withdrawn"
                 } else if t.reject {
                     "rejected"
                 } else {

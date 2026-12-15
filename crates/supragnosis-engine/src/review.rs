@@ -71,10 +71,11 @@ impl Engine {
             )));
         };
         // A reject or a withdrawal the fold would read as nothing is refused, saying why (P21, P24):
-        // Merged is absorbing (I16) and a withdrawal has closed the proposal for good. One on a
-        // rejected or blocked proposal is taken: a withdrawal closes it, a reject concludes a blocked
-        // merge Rejected (proposal-workflow.md Section 4), and a console reject is the person's no
-        // that the Suggestions read.
+        // Merged is absorbing (I16) and a withdrawal has closed the proposal for good. A withdrawal
+        // on a blocked merge is refused too: the merge can still commit once its check passes, so
+        // the withdrawal could not close it (proposal-workflow.md Section 4 [impl]). One on a
+        // rejected proposal is taken, and so is a reject on a blocked one, which concludes Rejected;
+        // a console reject is also the person's no that the Suggestions read.
         if matches!(decision.as_str(), "reject" | "withdraw") {
             let act = if decision == "reject" { "a reject" } else { "a withdrawal" };
             match view.state.as_str() {
@@ -89,6 +90,14 @@ impl Engine {
                     return Err(ObserveError::Invalid(format!(
                         "proposal {proposal} was withdrawn, which closed it for good, so {act} on \
                          it changes nothing. Open a new proposal if the change is wanted"
+                    )))
+                }
+                "blocked" if decision == "withdraw" => {
+                    return Err(ObserveError::Invalid(format!(
+                        "proposal {proposal} carries a merge its check holds back, and that merge \
+                         still commits once the check passes, so a withdrawal cannot close it. \
+                         `reject` it if you do not want it: that reads rejected, provisional as \
+                         any rejection is, until the check passes"
                     )))
                 }
                 _ => {}
