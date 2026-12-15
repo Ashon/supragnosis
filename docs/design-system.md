@@ -994,9 +994,11 @@ and in cards' footers.
 
 **The Log speaks in sentences** (U17). A proposal event says what happened to which proposal in
 words - "Merge proposed: PostgreSQL into Postgres", and for a gate act the source it moves: Claim
-confirmation accepted: "The ledger is a Postgres table..." (Ledger, Nightly export). Decision rows
+promotion accepted: "The ledger is a Postgres table..." (Ledger, Nightly export). Decision rows
 are drawn in the Log's full ink. *(Revised by step 42: a confirmation read "Claim confirmation
-accepted" with no object, and decision rows were faint and italic.)* A who-line
+accepted" with no object, and decision rows were faint and italic. Revised 2026-12-15, PR #439: the
+kind is named "Claim promotion" / "주장 승격", since an agent may have merged it and only the
+person's act confirms.)* A who-line
 under each row says the tier, who and when: "Agent - laptop-3 - 8:55 AM". Who is named as the strip
 names a host (Section 6). Every kind of proposal the engine opens and every event it can carry has
 its sentence, and one the page cannot phrase reads "Something changed", with the stored text in its
@@ -1019,7 +1021,7 @@ a state keeps one word on every page that shows it.
 | Healthy - nothing owed | Up to date |
 | Peers, client, local +N | Sync, Spoke, this Mac (or this machine) +N - since step 45 |
 | settling layout... | Arranging 168 entities - since step 45 |
-| accepted claim_promotion: 9f778c20 | Claim confirmation accepted: "The ledger is a Postgres table..." (Ledger) - since step 42 |
+| accepted claim_promotion: 9f778c20 | Claim promotion accepted: "The ledger is a Postgres table..." (Ledger) - since step 42, named so since PR #439 |
 | opened entity_merge: PostgreS -> Postgres | Merge proposed: PostgreSQL into Postgres |
 | ws (all) / nodes 20 / edges 14 / Component 3, ... / hyperedges 10 (hull 4) | All workspaces - 20 entities, 14 relations, 10 regions |
 | (all), * | All |
@@ -3541,7 +3543,7 @@ says the bundle's reach honestly.
   "blocked" whenever a merge verdict exists. proposal-workflow.md Section 7.1 concludes Rejected when
   no valid merge exists and a valid reject does, and a blocked merge is not valid.
 - **Three acts reverse three ways.** A value confirmation has Undo, in a notice that never leaves. A
-  merge has Un-merge, on its Decided item. A claim confirmation has nothing once its notice is
+  merge has Un-merge, on its Decided item. A claim promotion has nothing once its notice is
   dismissed.
 - **Decided forgets what was decided.** Once a merge lands, its row reads "(an entity not on the
   map)", since the page names targets only from the graph. Its tag is a state id, "merged", which a
@@ -3624,7 +3626,7 @@ D11 and D12 decided both.
   "definition", the type's `target` and `workspace`, and the defining observation as `kind_source`.
 - **The rationale.** Every act the console casts records the sentence its notice says as its
   rationale: "Confirmed Concept as Ledger's type"; "Table's source goes back to Agent (Confirm
-  instead)"; "Undid Confirm a claim: "The ledger is..." (Ledger)".
+  instead)"; "Undid Promote a claim: "The ledger is..." (Ledger)".
 
 **Behaviour.**
 - **A decision leaves Needs you at once.** After Accept, Reject or a Confirm on the Review page, the
@@ -3659,7 +3661,7 @@ D11 and D12 decided both.
   - On the Review page the others leave after 4.5 seconds, counted as U42 counts.
 - **Decided says what was decided.**
   - An item keeps the title it had under Needs you, from the server's labels: "Merge PostgreSQL
-    into Postgres"; Confirm a claim: "The ledger is a Postgres table..." (Ledger, Nightly export).
+    into Postgres"; Promote a claim: "The ledger is a Postgres table..." (Ledger, Nightly export).
   - Tags say the outcome: Accepted, Rejected, Withdrawn. A blocked item is still under Needs you.
   - A blocked merge a person rejected says that the reject is provisional: "If its check passes
     later, the accept it carries still merges it." Its accept's Log row reads "Merge accepted:
@@ -3705,7 +3707,7 @@ D11 and D12 decided both.
   - "Back to Review", Esc and Cmd+[ return to the item, closing the sheet the preview opened. "Done"
     ends the preview, and a click on the empty map keeps it.
 - **The Log's decision rows say what was decided**, in the Log's full ink: "Merge accepted:
-  PostgreSQL into Postgres", as now, and Claim confirmation accepted: "The ledger is a Postgres
+  PostgreSQL into Postgres", as now, and Claim promotion accepted: "The ledger is a Postgres
   table..." (Ledger, Nightly export).
 
 **What this step does not do.**
