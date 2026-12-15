@@ -110,7 +110,7 @@ proposal**, as seven kinds - merge and split are the two directions of one inten
 
 Each kind shares the same state machine and differs only in its check suite (Section 6).
 
-Consolidation (Principle 7) is **not a seventh kind** but a **source** that emits proposals of these
+Consolidation (Principle 7) is **not a kind of its own** but a **source** that emits proposals of these
 kinds: a duplicate -> entity-merge, stale/low-value knowledge -> claim-demotion, an induced type ->
 tbox-change, a contamination source -> recall. It generates candidates, never commits (I18). See
 Section 14.
@@ -444,7 +444,8 @@ Routing of review intensity (adjustable by canon policy):
 | a new contradiction exists | human review required (the mediation point of Principle 6) |
 | large impact radius (many derivations / core of canon) | human review required, consider raising the quorum |
 | tbox-change, recall | always human review (structural change and sanitization are not automated) |
-| entity-merge | only the top band of resolution confidence is automatic, the rest to humans (the conservatism of Principle 15) |
+| entity-merge, entity-split | only the top band of resolution confidence is automatic, the rest to humans (the conservatism of Principle 15). The executor is owed; until I9 is built every one is the person's act, and the agent surface refuses its merge (Section 10 [impl]) |
+| workspace-rename | the person's console act, which opens and decides it at once; no surface but the Rename act merges one ([workspace-rename.md](workspace-rename.md) D1) |
 
 Operating principles:
 

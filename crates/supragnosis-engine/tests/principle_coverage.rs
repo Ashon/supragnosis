@@ -3794,6 +3794,15 @@ const REGISTRY: &[(u8, &str, &[Clause])] = &[
             "signature_roundtrip_verifies_and_tamper_fails",
             "apply_verifies_rejects_and_stays_idempotent",
           ])),
+        // The second Enforcement bullet's other half: clause 1 records the chain, and nothing reads
+        // its absence (2026-12-15 principle audit, M4).
+        c("an observation with no delegation chain is treated lower in trust evaluation",
+          Evidence::Deferred(
+            "not built: evaluated_tier reads the claimed tier and the sync stamp, never \
+             on_behalf_of, so a chain-less observation ranks by its tier alone, and with one person \
+             behind every agent there is no one else to rank it below. Revisit when a second principal shares \
+             a workspace or an import brings in observations without a chain (M4 Phase 5)",
+        )),
     ]),
     (3, "Supersede, Don't Delete", &[
         c("a re-arrival merges monotonically and drops nothing, in any order",
@@ -3857,8 +3866,11 @@ const REGISTRY: &[(u8, &str, &[Clause])] = &[
         c("as_of_valid / as_of_recorded time travel, and the asserted close of a disproven \
            relation's valid interval",
           Evidence::Deferred(
-            "M3c - blocked on the explicit negative assertion Principle 5 does not model yet; \
-             non-destructive because capture is complete",
+            "M3c - blocked on the explicit negative assertion Principle 5 does not model yet. \
+             Capture is complete for what ingest writes, but not for a row a workspace re-key or \
+             migrate copies: the copy keeps the source's observed_at verbatim, as P2 requires, \
+             and records no time of its own, so as_of_recorded could not place it. A recorded_at \
+             on the copy is owed. Revisit when as_of_recorded is built",
         )),
     ]),
     (5, "Open World Assumption", &[
@@ -4104,7 +4116,11 @@ const REGISTRY: &[(u8, &str, &[Clause])] = &[
         c("a proposed identity is committed by the gate, never by the generator",
           Evidence::Scenario(&["p15_hypergraph_membership_forwards_accepted_merges"])),
         c("top-band candidates merge automatically",
-          Evidence::Deferred("M4+ - deliberately not done; the auto-merge executor needs I15 re-validation")),
+          Evidence::Deferred(
+            "M4+ - deliberately not done; the auto-merge executor needs I15 re-validation, and it \
+             would be the executor's verdict, never an agent's: since v0.13.0 the agent surface \
+             refuses an identity merge until I9 is built (proposal-workflow.md Section 10 [impl])",
+        )),
         // Resolution is scoped to the workspace, as the T-Box is (P11): a merge across two
         // workspaces belonged to no workspace's canon (design-system.md Section 29.15).
         c("resolution is scoped to the workspace - a merge joins entities of one workspace, and an \
@@ -4519,7 +4535,7 @@ const REGISTRY: &[(u8, &str, &[Clause])] = &[
 /// bullet is added, removed or reordered, which is when the mapping should be read again.
 const BULLETS: &[(u8, &[&[u8]])] = &[
     (1, &[&[], &[1, 4], &[1], &[2, 3], &[5]]),
-    (2, &[&[], &[3], &[1], &[4], &[2, 5], &[1]]),
+    (2, &[&[], &[3], &[1, 6], &[4], &[2, 5], &[1]]),
     (3, &[&[], &[1, 3], &[1, 4, 6], &[5], &[2]]),
     (4, &[&[], &[1], &[2], &[2]]),
     (5, &[&[], &[1], &[1, 2], &[2, 3, 4], &[5]]),

@@ -169,7 +169,10 @@ of a contested identity, and the log records the argument rather than a winner.
 ## 8. Who may do it, and why it goes through the gate
 
 Through the proposal gate, like every other change to canon (P23). Both the console and an agent may
-open one; authority is checked at the verdict by the existing authority check, unchanged.
+open one; authority is checked at the verdict by the existing authority check. Since v0.13.0 the
+merge verdict is the person's: until I9 is built, `review` refuses a merge on an `entity_split` (or
+an `entity_merge`) from the agent surface, which still takes a comment, a reject or a withdrawal
+(proposal-workflow.md Section 10 [impl]).
 
 This is deliberately *unlike* excision, which E7 keeps off the gate entirely, and the difference is
 worth writing down so neither is copied onto the other:
@@ -179,7 +182,7 @@ worth writing down so neither is copied onto the other:
 | urgency | a destruction demand is urgent by nature | a wrong merge is wrong at leisure |
 | does the reason leak? | a reason naming a secret's location re-enters it into a permanent record | a reason names two entities that are already public in the graph |
 | terminal? | yes, absorbing | no, and re-merging is legitimate |
-| surface | console only, non-delegable | the ordinary gate |
+| surface | console only, non-delegable | the ordinary gate; its merge is the person's until I9 |
 
 ## 9. Checks
 
@@ -270,7 +273,7 @@ out.
 |---|---|
 | P3 - merge preserves history, un-merge must be possible | Sections 2, 3; S1, S4 |
 | P15 - a wrong merge and a wrong split are both reversible | Section 7; S7 |
-| P23 - entity merge/split is one of the five gated intents | Sections 1, 8; S1 |
+| P23 - entity merge/split is one of the gated intents | Sections 1, 8; S1 |
 | P23 - every proposal kind the surface accepts has a commit effect | Sections 1, 3; S3 |
 | P23 - the reviewer is shown the blast radius | Section 9 |
 | P16 - deterministic function of the log, not of arrival order | Sections 2, 7; S5 |

@@ -161,6 +161,11 @@
 > Revision: 2026-12-15 (workspace-rename.md D1) - *tightens* 23: renaming a workspace is a sixth
 > intent, the seventh kind `workspace_rename`. Its merge is the person's direct act, as a recall's,
 > and the console's marker proves the path, not a person.
+> Revision: 2026-12-15 (v0.13.0, proposal-workflow.md Section 10 [impl]) - *tightens* 15, 19 and
+> 23 until I9 is built: merging an `entity_merge` or an `entity_split` is the person's act, and the
+> agent surface refuses the merge verdict (a comment, a reject or a withdrawal is still taken). The
+> confident band's automatic merge stays owed, as the policy executor's verdict and never an
+> agent's; Appendix A's resolution row and the review-routing row say so.
 
 ---
 
@@ -701,7 +706,9 @@ on them.
     turned into fact without annotation.
   - In entity resolution, embedding similarity goes only as far as candidate generation; merge
     commitment is a verdict observation (Principle 23) - a person's, or a policy executor's automatic
-    verdict whose routing premises the fold re-validates (proposal-workflow.md I15). A similarity
+    verdict whose routing premises the fold re-validates (proposal-workflow.md I15). The executor is
+    not built, and until I9 is the merge is the person's alone: the agent surface refuses it
+    (proposal-workflow.md Section 10 [impl]). A similarity
     score never becomes a merge without a verdict observation (resolution-identity.md IR2): a
     threshold may decide what the executor proposes, and only the verdict changes the canon.
 
@@ -892,12 +899,12 @@ Principles can be in tension with each other. Guidance for judgment upon conflic
 | Loose ingest (22) vs contamination defense (18) | **Do not block ingest; defend with trust.** Suspicious knowledge comes in too, but is quarantined at the lowest tier - not locking the door but attaching a label. |
 | Preservation (3, 6) vs privacy (17) | **Privacy wins.** A destruction demand is the only exception to Principle 3 and leaves a tombstone. |
 | Preservation (3) vs forgetting (7) | Not a conflict - **the log is eternal and retrieval is finite.** Forgetting is the allocation of attention, not of storage. |
-| Aggressiveness of resolution (15) vs conservatism | **Conservatism is the default.** Auto-merge only in the confident band; when ambiguous, hold off with a candidate link. |
+| Aggressiveness of resolution (15) vs conservatism | **Conservatism is the default.** Auto-merge only in the confident band, and only as the policy executor's verdict, which is owed; when ambiguous, hold off with a candidate link. Until I9 is built every entity merge and split is the person's act (proposal-workflow.md Section 10 [impl]). |
 | Minimal tool surface (21) vs expressiveness | **Minimal is the default.** An expressiveness demand is first validated by composing existing tools, and promoted only when it is a repeated pattern. |
 | Deterministic core (19) vs semantic search quality | Use the probabilistic element only **to widen retrieval**, and commit deterministically. |
 | Availability (24) vs failing fast on a bad config | **Degrade loudly.** A node that will not start over a configuration mistake costs every local read; the mistake costs only the subsystem it broke. Refuse only where continuing would serve a wrong answer, an unauthorized surface, or a configuration other than the one written. |
 | Gate (23) vs minimal friction (22) | **The gate is on promotion only, not on ingest.** Even when review is backlogged, knowledge already exists and circulates at a low tier. |
-| Review rigor (23) vs reviewer's attention | **Most is automatic, only a few go to a human.** Only new contradictions/high-impact/structural changes/recall force human review. |
+| Review rigor (23) vs reviewer's attention | **Most is automatic, only a few go to a human.** Only new contradictions/high-impact/structural changes/recall force human review, and an entity merge or split until I9 is built. A workspace rename is the person's console act and never waits in review (workspace-rename.md D1). |
 | Explicit promotion act (11) vs the gate (23) | **The gate is the act.** A `tbox_change` merge defines the type; direct `define_type` is the solo-exception shortcut (federation.md F18), not a second path. |
 | Gate and finality (23, I16) vs a destruction demand (3, 17) | **Destruction wins.** Excision does not pass through the gate, which governs tier and not existence, and a decision whose opening row or only valid verdict is excised is un-decided with its effects. Finality is a theorem about a log that only grows; excision is the one act that shrinks it. The person sees which decisions fall before the act (excision.md E7/E10). |
 | Un-merge must be possible (3, 15) vs merge as an absorbing state (23, I16) | **Both hold.** A split is a new proposal and is not absorbing (unmerge.md S1/S8); the merge stays in the log and only its forwarding is removed. |

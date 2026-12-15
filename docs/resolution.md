@@ -202,9 +202,11 @@ fold-derived projection effect, no new storage):
   the fold from the verdict (I2/I6 - no separate `tier_promoted` event is required for
   correctness; one may be emitted later as a UX record, per proposal-workflow.md 7.2).
 - **Ordering**: multiple merged gate events on one target order by the HLC of each proposal's
-  representative merge verdict (proposal-workflow.md 7.1); the latest governs (a
-  fold-projection, continuous convergence). Merged stays absorbing per proposal
-  (I16); a reversal is a new proposal (demotion), which is exactly the HLC-later gate event.
+  representative merge verdict (proposal-workflow.md 7.1), and each applies to the tier the
+  previous one left: a promotion leaves the higher of the two, a demotion the lower (R5, a
+  fold-projection, continuous convergence). The latest does not simply govern: a demotion that
+  requests a tier above its target's never raises it. Merged stays absorbing per proposal (I16);
+  a reversal is a new proposal (demotion), which is exactly the HLC-later gate event.
 - **Self-approval**: unchanged from the current solo mode - I9 enforcement (principal
   comparison) remains M4 Phase 5, and `self_attested` remains the blanket solo marker until
   then. The I9 exception (demotion permits self-approval) costs nothing to honor now since
