@@ -287,6 +287,27 @@ mod conditional_tests {
 }
 
 #[cfg(test)]
+mod method_tests {
+    use super::{forwarded_method, http};
+
+    /// The viz:// handler passes the request's own method on, so Rename's POST reaches the daemon
+    /// as a POST (/api/rename refuses a GET); a method the viewer never sends is not passed on.
+    #[test]
+    fn the_proxy_passes_get_and_post_on_and_nothing_else() {
+        assert_eq!(forwarded_method(&http::Method::GET), Some("GET"));
+        assert_eq!(forwarded_method(&http::Method::POST), Some("POST"));
+        for m in [
+            http::Method::PUT,
+            http::Method::DELETE,
+            http::Method::HEAD,
+            http::Method::OPTIONS,
+        ] {
+            assert_eq!(forwarded_method(&m), None, "{m}");
+        }
+    }
+}
+
+#[cfg(test)]
 mod csp_tests {
     use super::{with_ipc_sources, TAURI_IPC_SOURCES};
 
