@@ -707,10 +707,9 @@ on them.
   - In entity resolution, embedding similarity goes only as far as candidate generation; merge
     commitment is a verdict observation (Principle 23) - a person's, or a policy executor's automatic
     verdict whose routing premises the fold re-validates (proposal-workflow.md I15). The executor is
-    not built, and until I9 is the merge is the person's alone: the agent surface refuses it
-    (proposal-workflow.md Section 10 [impl]). A similarity
-    score never becomes a merge without a verdict observation (resolution-identity.md IR2): a
-    threshold may decide what the executor proposes, and only the verdict changes the canon.
+    not built, and until I9 is built, the merge is the person's alone: the agent surface refuses
+    it (proposal-workflow.md Section 10 [impl]). A similarity score never becomes a merge without a
+    verdict observation (resolution-identity.md IR2): a threshold may decide what the executor proposes, and only the verdict changes the canon.
 
 ### Principle 20. Purity of the Domain (Hexagonal Purity)
 

@@ -21,7 +21,8 @@ This is not a proposed feature. Three normative documents already require it, in
 - Principle 15's enforcement, on holding off rather than merging without conviction: *"A wrong merge
   is more expensive than a wrong split (though, by Principle 3, both must be reversible)."*
 - Principle 23 counts the gated intents as five, and names the third **"entity identity (merge and
-  split, the two directions of one intent)"** - six proposal kinds for five intents.
+  split, the two directions of one intent)"** - six proposal kinds for five intents (seven kinds
+  for six intents since [workspace-rename.md](workspace-rename.md) D1).
   [proposal-workflow.md](proposal-workflow.md) Section 3 spells the same row out as *"entity-merge /
   split - finalizing/canceling an identity resolution"*.
 

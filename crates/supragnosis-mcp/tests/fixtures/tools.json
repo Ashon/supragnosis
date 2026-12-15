@@ -454,7 +454,7 @@
           },
           "scope": {
             "default": null,
-            "description": "Search scope: \"local\" (this node only, default), \"remote\" (the configured sync servers'\nontologies - federated retrieval), or \"both\". Local state can lag the remote store - use\nremote/both when a local miss may just mean \"not synced yet\"; they ask about one workspace, so\nname it. Remote hits are the server's retrieval surface: sync_pull the workspace to\nmaterialize them locally before traverse/get_entity.",
+            "description": "Search scope: \"local\" (this node only, default), \"remote\" (the configured sync servers'\nontologies - federated retrieval), or \"both\". Remote and both are frozen (remote-server.md\nSection 13; the author's ruling of 2026-12-15 that a hub does device sync and pairing only):\nthey still run and ask about one workspace, but nothing new is built on them. Remote hits are\nthe server's retrieval surface: sync_pull the workspace to materialize them locally before\ntraverse/get_entity.",
             "type": [
               "string",
               "null"
