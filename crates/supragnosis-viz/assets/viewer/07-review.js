@@ -329,6 +329,10 @@ function itemDetail(it) {
     acts.push(html`<button type="button" class="btn p" data-decide="merge" aria-keyshortcuts="A"${off ? html` disabled` : ""}>${label} <kbd aria-hidden="true">A</kbd></button>`);
   }
   if (p.state === "open" || p.state === "blocked") acts.push(html`<button type="button" class="btn" data-decide="reject" aria-keyshortcuts="R"${ready ? "" : html` disabled`}>${word("reject")} <kbd aria-hidden="true">R</kbd></button>`);
+  // Withdraw: an open proposal this console opened, which the person may take back for good
+  // (proposal-workflow.md Section 8); one an agent opened is the agent's to withdraw.
+  const mine = !!opened && (authorOf(opened) || {}).source_ref === "surface:console";
+  if (mine && p.state === "open") acts.push(html`<button type="button" class="btn" data-decide="withdraw"${ready ? "" : html` disabled`}>${word("withdraw")}</button>`);
   // Keep the other name (Section 29.17): an open merge of two, once its diff and checks show.
   if (pair && p.state === "open" && !revAccepted) acts.push(html`<button type="button" class="btn" data-keep="1"${ready ? "" : html` disabled aria-describedby="keepWait"`}>${word("keepInstead", { name: pair.name })}</button>`,
     ready ? "" : html`<span class="dnote" id="keepWait">${word("waitingChecks")}</span>`);
@@ -623,7 +627,8 @@ async function reviewDecide(item, decision) {
   // A verdict acts only where its button shows: Reject on an open or blocked proposal, Accept on an
   // open or rejected one. On a decided one the key says nothing happened, and why, rather than
   // announcing a verdict the proposal does not take.
-  const can = decision === "merge" ? p.state === "open" || p.state === "rejected" : p.state === "open" || p.state === "blocked";
+  const can = decision === "merge" ? p.state === "open" || p.state === "rejected"
+    : decision === "withdraw" ? p.state === "open" : p.state === "open" || p.state === "blocked";
   if (!can) { if (p.state !== "blocked" && OUTCOME[p.state]) toast("info", word("alreadyDecided", { state: OUTCOME[p.state] })); return; }
   if (decision === "merge") {
     if (p.kind === "workspace_rename") return;   // finished by the Rename act, not here (D1)
@@ -645,6 +650,7 @@ async function reviewDecide(item, decision) {
   const action = decision === "merge" && p.kind === "entity_merge" ? { label: word("nounUnmerge"), decided: true, run: () => proposeSplit(p) } : null;
   const done = decision === "merge"
     ? await consoleWrite("/api/review", q, word("acceptedTitle", { title }), action)
+    : decision === "withdraw" ? await consoleWrite("/api/review", q, word("withdrawnTitle", { title }))
     : await consoleWrite("/api/review", q, word("rejectedTitle", { title }), null, p.no_effect_yet ? null : word("acceptLater"));
   if (done) { reviewFocus = true; stepReview(1); }
   refreshProposals();

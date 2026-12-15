@@ -58,6 +58,9 @@
 <div id="obscard"></div>
 <aside id="dockL" class="dock on">
   <div id="wschips"></div>
+  <!-- Rename... and a renamed name's line with Undo rename (docs/workspace-rename.md D8), outside the
+       chips, whose buttons are one radio group. -->
+  <div id="wsrename"></div>
   <div class="railbody">
     <!-- data-needs="entities": hidden while the scope holds no entity (design-system.md Section 29.10). -->
     <div class="rsec" data-needs="entities" data-t="entityTypes">Entity types <span class="ct" id="nodeCt"></span></div>
@@ -244,6 +247,21 @@
     <p class="bwhy" data-t="blockedWhy">If a check passes later, the accept it carries still merges it.</p>
     <ul id="blockedList"></ul>
     <div class="bacts"><button type="button" class="btn" id="blockedCancel" data-t="cancel">Cancel</button><button type="button" class="btn p" id="blockedGo" data-t="rejectAll">Reject all</button></div>
+  </div>
+</dialog>
+<!-- Rename a workspace, or undo a rename (docs/workspace-rename.md D8): the new name, the preview's
+     sentences and refusals, then the act. One dialog for both; the undo has no field. -->
+<dialog id="renameDlg" aria-labelledby="renameTitle">
+  <form method="dialog" class="fchead">
+    <span class="ftitle" id="renameTitle"></span>
+    <button class="fclose" data-t-label="close" title="Close (Esc)" aria-label="Close"><span class="i i-x" aria-hidden="true"></span></button>
+  </form>
+  <div class="sbody">
+    <label id="renameField"><span data-t="renameNewName">New name: a workspace that exists, or a new one</span>
+      <input id="renameInto" type="text" autocomplete="off" spellcheck="false" list="renameNames"></label>
+    <datalist id="renameNames"></datalist>
+    <div id="renameSays" aria-live="polite"></div>
+    <div class="bacts"><button type="button" class="btn" id="renameCancel" data-t="cancel">Cancel</button><button type="button" class="btn p" id="renameGo" disabled></button></div>
   </div>
 </dialog>
 <!-- HUD icons: inline stroke SVGs (no icon font - the viewer stays CDN-free). currentColor
