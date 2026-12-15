@@ -63,7 +63,7 @@ function tierDot(t) { return html`<span class="tsw tmark t-${String(t)}" title="
 // arrived - says "Something changed" and keeps the stored text in its card.
 const HASH_ID = /^[0-9a-f]{16,}$/;   // a content address, as observation and entity ids are
 // A proposal's noun by its kind, and what happened to it by its event and a verdict's decision.
-const NOUNS = { entity_merge: "nounMerge", entity_split: "nounUnmerge", claim_promotion: "nounConfirm", claim_demotion: "nounDemote", tbox_change: "nounTypeChange", recall: "nounRecall", workspace_rename: "nounRename" };
+const NOUNS = { entity_merge: "nounMerge", entity_split: "nounUnmerge", claim_promotion: "nounPromote", claim_demotion: "nounDemote", tbox_change: "nounTypeChange", recall: "nounRecall", workspace_rename: "nounRename" };
 const HAPPENED = { opened: "evProposed", verdict_merge: "evAccepted", verdict_reject: "evRejected", withdrawn: "evWithdrawn", comment: "evDiscussed" };
 function nounOf(p) { return Object.hasOwn(NOUNS, p.kind) ? word(NOUNS[p.kind]) : null; }
 // A proposal's state as the Log says it, after its noun: "Merge - accepted".
@@ -106,7 +106,7 @@ function proposalLine(p) {
 }
 
 // A Log row (design-system.md Section 9, U17): what happened, in words, under a who-line - the tier,
-// who and when, marked with the ring the map draws for that tier. Rows from one minute say the time
+// who and when (a proposal event's row names no tier: a verdict record's own tier is not who cast it), marked with the ring the map draws for that tier. Rows from one minute say the time
 // once, on the first. Called as a map callback, so `list` is the rows it is one of.
 function obsRowHtml(o, i, list) {
   const a0 = authorOf(o) || {};
@@ -114,7 +114,7 @@ function obsRowHtml(o, i, list) {
   const cls = o.proposal ? "otext ev" : "otext";
   const when = obsWhen(a0.observed_at);
   const prev = i > 0 && Array.isArray(list) ? authorOf(list[i - 1]) || {} : null;
-  const who = [tierName(o.effective_tier), writerFor(a0), prev && obsWhen(prev.observed_at) === when ? "" : when]
+  const who = [o.proposal ? "" : tierName(o.effective_tier), writerFor(a0), prev && obsWhen(prev.observed_at) === when ? "" : when]
     .filter(Boolean).join(" - ");
   return html`${[
     html`<div class="obs" data-id="${o.id}">`,
@@ -158,7 +158,7 @@ function obsCardHtml(o) {
   }
   parts.push(html`<div class="osec">${word("provenance")} <span class="ct">${(o.attestations || []).length}</span></div>`);
   for (const a of o.attestations || []) {
-    parts.push(html`<div class="prow"><span class="pwho">${whoLine(a.trust_tier, a)}</span>`,
+    parts.push(html`<div class="prow"><span class="pwho">${whoLine(o.proposal ? "" : a.trust_tier, a)}</span>`,
       a.evaluated_tier !== a.trust_tier ? html`<span class="ptier">${word("countedAs", { tier: tierName(a.evaluated_tier) })}</span>` : "",
       a.confidence != null ? html`<span class="pconf">${word("agentConfidence", { n: String(a.confidence) })}</span>` : "",
       a.origin_node ? html`<span class="poid">${word("machineId", { id: String(a.origin_node).slice(0, 8) })}</span>` : "",

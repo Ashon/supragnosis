@@ -478,7 +478,7 @@ fn the_console_says_what_has_no_effect() {
     let body = format!("{render}{detail}");
     for part in [
         "word(\"noEffectYet\", { what: none[0] })",
-        "&& !revAccepted && !none;",
+        "&& !revAccepted && !none && !renaming;",
         "word(\"rejectSetsAside\", { what: none[1] })",
         "word(\"rejectUntilEffect\", { what: none[1] })",
     ] {
