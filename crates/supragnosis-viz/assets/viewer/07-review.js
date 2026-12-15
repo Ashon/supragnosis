@@ -30,7 +30,7 @@ addEventListener("keydown", e => {
   if (e.key === "[" && (e.metaKey || e.ctrlKey) && reviewOpen()) { e.preventDefault(); location.hash = ""; }
 });
 // A proposal's kind as its title says it, by the kind's id.
-const KINDS = { entity_merge: "nounMerge", entity_split: "nounUnmerge", claim_promotion: "titleConfirm", claim_demotion: "titleDemote", tbox_change: "titleTypeChange", recall: "nounRecall", workspace_rename: "nounRename" };
+const KINDS = { entity_merge: "nounMerge", entity_split: "nounUnmerge", claim_promotion: "titlePromote", claim_demotion: "titleDemote", tbox_change: "titleTypeChange", recall: "nounRecall", workspace_rename: "nounRename" };
 // A kind with no commit effect yet, in the screen's words (Section 29.22): the server marks the
 // proposal no_effect_yet, and it cannot be accepted until its kind has an effect. One and many.
 const NOEFFECT = { tbox_change: ["noEffectType", "noEffectTypes"], recall: ["noEffectRecall", "noEffectRecalls"], other: ["noEffectKind", "noEffectKinds"] };
@@ -60,7 +60,7 @@ function mergeNames(p) {
   return gone.length && b ? { a: gone.join(", "), b } : null;
 }
 // One title per proposal, the same under Needs you and Decided: "Merge PostgreSQL into Postgres",
-// Confirm a claim: "The ledger is..." (Ledger).
+// Promote a claim: "The ledger is..." (Ledger).
 function proposalTitle(p) {
   const said = (p.targets || []).map((_, i) => targetSaid(p, i));
   const merge = mergeNames(p);
@@ -317,7 +317,11 @@ function itemDetail(it) {
   const ready = !!v;   // the diff and checks are on screen
   const pair = keepPair(p), rev = pair ? reverseOf(p, pair.id) : null;
   const revAccepted = !!rev && rev.state === "merged";   // no Accept of any kind: no cycle (Section 29.17)
-  const accept = (p.state === "open" || p.state === "rejected") && !revAccepted && !none;
+  // A rename is decided by the Rename act, which copies the records first, never by Accept here
+  // (docs/workspace-rename.md D1): the item says how it is finished instead.
+  const renaming = p.kind === "workspace_rename";
+  const accept = (p.state === "open" || p.state === "rejected") && !revAccepted && !none && !renaming;
+  if (renaming && (p.state === "open" || p.state === "rejected")) acts.push(html`<span class="dnote">${word("renameAgain")}</span>`);
   if (accept) {
     const armed = recallArmed === p.id;
     const label = p.kind === "recall" && armed ? word("confirmRecall") : word(p.state === "rejected" ? "acceptAfterAll" : "accept");
@@ -616,7 +620,13 @@ async function reviewDecide(item, decision) {
   if (!item || item.kind !== "proposal") return;
   const p = item.p;
   if (!reviewView || reviewView.id !== p.id) return;   // the diff and checks are not on screen yet
+  // A verdict acts only where its button shows: Reject on an open or blocked proposal, Accept on an
+  // open or rejected one. On a decided one the key says nothing happened, and why, rather than
+  // announcing a verdict the proposal does not take.
+  const can = decision === "merge" ? p.state === "open" || p.state === "rejected" : p.state === "open" || p.state === "blocked";
+  if (!can) { if (p.state !== "blocked" && OUTCOME[p.state]) toast("info", word("alreadyDecided", { state: OUTCOME[p.state] })); return; }
   if (decision === "merge") {
+    if (p.kind === "workspace_rename") return;   // finished by the Rename act, not here (D1)
     if (p.no_effect_yet) return;   // no Accept until its kind has an effect (Section 29.22)
     if (reviewView.checks.some(c => c.blocking && !c.passed)) return;
     const pair = keepPair(p), rev = pair ? reverseOf(p, pair.id) : null;
