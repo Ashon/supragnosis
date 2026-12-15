@@ -223,7 +223,7 @@ fn the_review_page_shows_its_evidence() {
         "identityHtml(p, ev)",
         "checkListHtml(p, v.checks)",
         "html`<div class=\"sec\">${word(\"evidence\")}</div>`, evidenceHtml(p, ev)",
-        "whoLine(opened.effective_tier, authorOf(opened))",
+        "whoLine(eventTier(opened), authorOf(opened))",
         "data-map=\"1\">${word(\"showOnMap\")}</button>`}${skipButton()}",
     ] {
         assert!(detail.contains(part), "the detail does not hold {part}");

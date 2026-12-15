@@ -153,13 +153,15 @@ fn every_proposal_event_has_a_sentence() {
 }
 
 /// Every Log row says who and when under what happened: the tier by its name, the writer as the strip
-/// names one, and the time once per minute; its mark is the ring the map draws for its tier.
+/// names one, and the time once per minute; its mark is the ring the map draws for its tier. A
+/// proposal event names no tier (eventTier): its record's tier is not who cast it.
 #[test]
 fn every_log_row_says_who_and_when() {
     let at = SCRIPT.find("function obsRowHtml(").expect("obsRowHtml");
     let row = &SCRIPT[at..at + SCRIPT[at..].find("\n}\n").expect("it closes")];
     for part in [
-        "tierName(o.effective_tier)",
+        "const tier = eventTier(o);",
+        "tierName(tier)",
         "writerFor(a0)",
         "obsWhen(prev.observed_at) === when",
     ] {
