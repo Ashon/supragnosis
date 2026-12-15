@@ -345,7 +345,7 @@ let wsRenamed = [];   // the renamed names, {name, renamed_to, proposal, renamed
 const wsRenameEl = document.getElementById("wsrename");
 function renderWsRename() {
   const cur = currentWs();
-  if (!cur || cur === "*" || cur === "all" || wsRenamed.some(w => w.name === cur)) { wsRenameEl.replaceChildren(); return; }
+  if (!cur || cur === "*" || cur === "all" || cur === defaultName() || wsRenamed.some(w => w.name === cur)) { wsRenameEl.replaceChildren(); return; }
   const day = ms => ms ? new Date(ms).toLocaleDateString(LANG) : "";
   wsRenameEl.innerHTML = html`${[
     ...wsRenamed.filter(w => w.renamed_to === cur).map(w => html`<div class="also"><span>${word(w.renamed_at ? "alsoRenamed" : "alsoRenamedUndated", { name: w.name, day: day(w.renamed_at) })}</span><button type="button" class="linkish" data-unrename="${w.name}">${word("undoRename")}</button></div>`),
@@ -398,12 +398,13 @@ async function readRenamePreview() {
     const j = await r.json().catch(() => ({}));
     p = r.ok ? j : { error: j.error || word("serverAnsweredStatus", { status: r.status }) };
   } catch (_) { p = { error: word("serverNotAnswering") }; }
-  if (renameAsk !== a || seq !== a.seq) return;   // a newer name was typed meanwhile
+  // A newer name was typed meanwhile: the answer is for another name, so it enables nothing.
+  if (renameAsk !== a || seq !== a.seq || (p.into !== undefined && p.into !== a.into)) return;
   a.preview = p; drawRename();
 }
 let renameTyping = 0;
 renameInto.addEventListener("input", () => {
-  renameAsk.into = renameInto.value.trim(); renameAsk.preview = null; drawRename();
+  renameAsk.into = renameInto.value.trim(); renameAsk.preview = null; renameAsk.seq++; drawRename();
   clearTimeout(renameTyping); renameTyping = setTimeout(readRenamePreview, 300);   // one read per pause
 });
 renameInto.addEventListener("keydown", e => { if (e.key === "Enter" && !renameGo.disabled) { e.preventDefault(); renameGo.click(); } });
@@ -411,15 +412,17 @@ document.getElementById("renameCancel").onclick = () => renameDlg.close();
 renameDlg.addEventListener("close", () => { const b = wsRenameEl.querySelector("[data-rename]"); if (b) b.focus(); });
 // The act, then where things went, and the scope moves to the name the records are in now.
 renameGo.onclick = async () => {
-  const a = renameAsk;
+  const a = renameAsk, into = a.preview && a.preview.into;
+  if (!into) return;
   renameGo.disabled = true;
-  const q = "?workspace=" + encodeURIComponent(a.from) + "&into=" + encodeURIComponent(a.into);
-  const r = await consoleWrite("/api/rename", q, null, null, null, true);
+  // The act names the name its preview was read for, never the field as it stands now.
+  const q = "?workspace=" + encodeURIComponent(a.from) + "&into=" + encodeURIComponent(into);
+  const r = await consoleWrite("/api/rename", q, null, null, null, true, "POST");
   if (!r.ok) { a.preview = { error: r.why }; drawRename(); return; }
   renameDlg.close();
-  const k = r.body.rekey || {}, to = a.undo ? a.from : a.into;
-  toast("ok", word(a.undo ? "unrenamedTitle" : "renamedTitle", { a: a.from, b: a.into }),
-    a.undo ? null : word("renamedWhere", { b: a.into, n: String(k.moved || 0), m: String(k.already || 0) }));
+  const k = r.body.rekey || {}, to = into;
+  toast("ok", word(a.undo ? "unrenamedTitle" : "renamedTitle", { a: a.from, b: into }),
+    a.undo ? null : word("renamedWhere", { b: into, n: String(k.moved || 0), m: String(k.already || 0) }));
   openedAll = false;
   wsInput.value = to; beginWorkspaceTransition(); renderChipsActive(); loadWorkspaces(); poll();
 };

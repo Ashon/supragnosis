@@ -136,9 +136,9 @@ function dismiss(el) {
 // write did not land.
 // `quiet`: the caller takes several acts and says what they came to once (Section 29.17), so this
 // answers { ok, body, why } and shows nothing; the outcome is still reported, by the caller.
-async function consoleWrite(path, query, said, action, detail, quiet) {
+async function consoleWrite(path, query, said, action, detail, quiet, method) {
   let r;
-  try { r = await fetch(path + query, { cache: "no-store" }); }
+  try { r = await fetch(path + query, { method: method || "GET", cache: "no-store" }); }
   catch (e) {
     if (quiet) return { ok: false, why: word("serverNotAnswering") };
     toast("bad", word("couldNotReach"), word("nothingWasChanged")); return null;

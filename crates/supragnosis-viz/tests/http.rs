@@ -2492,10 +2492,10 @@ async fn the_console_previews_renames_and_undoes_a_workspace() {
     let preview = json_get(&uds_get(&shared, "/api/rename/preview?workspace=old&into=new").await);
     let refusals = preview["refusals"].as_array().expect("refusals");
     assert!(refusals.iter().any(|r| r.as_str().unwrap().contains("shared differently")));
-    let refused = uds_get(&shared, "/api/rename?workspace=old&into=new").await;
+    let refused = uds_request(&shared, "POST", "/api/rename?workspace=old&into=new").await;
     assert!(body_of(&refused, "400").contains("shared differently"), "{refused}");
     let broken = serve_with("rename-broken", Arc::new(|| Err("bad toml".to_string()))).await;
-    let failed = uds_get(&broken, "/api/rename?workspace=old&into=new").await;
+    let failed = uds_request(&broken, "POST", "/api/rename?workspace=old&into=new").await;
     assert!(body_of(&failed, "500").contains("bad toml"), "{failed}");
 
     let path = serve_with("rename", Arc::new(|| Ok(Vec::new()))).await;
@@ -2508,7 +2508,11 @@ async fn the_console_previews_renames_and_undoes_a_workspace() {
     );
     assert_eq!(rows(), before, "a preview writes nothing");
 
-    let done = json_get(&uds_get(&path, "/api/rename?workspace=old&into=new").await);
+    // The act is a POST: a GET is refused and renames nothing.
+    let got = uds_get(&path, "/api/rename?workspace=old&into=new").await;
+    assert!(got.lines().next().unwrap_or("").contains("405"), "{got}");
+    assert_eq!(rows(), before, "a refused GET writes nothing");
+    let done = json_get(&uds_request(&path, "POST", "/api/rename?workspace=old&into=new").await);
     assert_eq!(done["state"], "merged", "{done}");
     let list = json_get(&uds_get(&path, "/api/workspaces").await);
     let old = list.as_array().unwrap().iter().find(|w| w["name"] == "old").cloned();
@@ -2523,7 +2527,7 @@ async fn the_console_previews_renames_and_undoes_a_workspace() {
         (undo["undo"].as_bool(), &undo["refusals"]),
         (Some(true), &serde_json::json!([]))
     );
-    json_get(&uds_get(&path, "/api/rename?workspace=old&into=old").await);
+    json_get(&uds_request(&path, "POST", "/api/rename?workspace=old&into=old").await);
     let list = json_get(&uds_get(&path, "/api/workspaces").await);
     assert!(list.as_array().unwrap().contains(&serde_json::json!("old")), "{list}");
 }
